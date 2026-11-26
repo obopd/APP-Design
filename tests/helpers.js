@@ -60,7 +60,7 @@ async function chooseMode(p, label) {
   const bx = await p.locator('#brand').boundingBox();
   await p.mouse.move(bx.x + 15, bx.y + 15);
   await p.mouse.down(); await p.waitForTimeout(1100); await p.mouse.up(); await p.waitForTimeout(300);
-  await p.click(`.layer .menu-item:has-text("${label}")`);
+  await p.click(`.layer .menu-item:has-text("${T(label)}")`);
 }
 
 /** Switch to film mode, then create a project. */
@@ -72,10 +72,21 @@ async function filmProject(p, name) {
   await p.waitForTimeout(2500);
 }
 
+// Tests can run in another language (PW_LOCALE=ko-KR): T('Save') is that language's wording.
+const LANG = (process.env.PW_LOCALE || 'en').slice(0, 2).toLowerCase();
+function loadDict() {
+  try {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'lang', `${LANG}.js`), 'utf8');
+    return JSON.parse(src.slice(src.indexOf('export default {') + 15, src.lastIndexOf('}') + 1).replace(/,\s*}$/, '}'));
+  } catch { return {}; }
+}
+const DICT = LANG === 'en' ? {} : loadDict();
+const T = (s) => DICT[s] ?? s.replace(/\|[^|]*$/, '');
+
 async function done(b) {
   if (b) await b.close();
   await db.end();
   console.log(failed ? `\n${failed} failed` : '\nall passed');
 }
 
-module.exports = { APP, MOCK, sql, wait, check, browser, phone, inApp, filmProject, chooseMode, done };
+module.exports = { APP, MOCK, sql, wait, check, browser, phone, inApp, filmProject, chooseMode, done, T };

@@ -6,6 +6,7 @@ import { h, fmt } from './util.js';
 import { pick } from './ui.js';
 import { cards as allCards, allReviews, deckTree, deckIds, getItem } from './study.js';
 import { dayOf, dayStart, currentR } from './srs.js';
+import { tr, trn } from './i18n.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs = {}, ...kids) => {
@@ -19,7 +20,7 @@ let scope = '';     // '' = all decks, else a deck id (with its subdecks)
 let period = 30;    // days: 30 | 90 | 365
 let rootEl = null;
 
-const PERIODS = [[30, '1 month'], [90, '3 months'], [365, '1 year']];
+const PERIODS = [[30, tr('1 month')], [90, tr('3 months')], [365, tr('1 year')]];
 const dayFmt = (day) => fmt({ month: 'short', day: 'numeric' }).format(new Date(dayStart(day)));
 
 /**
@@ -74,8 +75,8 @@ export function renderStats(root) {
   const mins = Math.round(todays.reduce((a, r) => a + (r.time || 0), 0) / 60000);
   const again = todays.filter((r) => r.rating === 1).length;
   const todayLine = todays.length
-    ? `Studied ${todays.length} card${todays.length === 1 ? '' : 's'} in ${mins} min · Again ${again} (${pct(todays.length - again, todays.length)} correct)`
-    : 'No cards studied today.';
+    ? trn(todays.length, 'Studied 1 card in {1} min · Again {2} ({3} correct)', 'Studied {0} cards in {1} min · Again {2} ({3} correct)', mins, again, pct(todays.length - again, todays.length))
+    : tr('No cards studied today.');
 
   // Counts
   const count = { new: 0, learn: 0, young: 0, mature: 0, suspended: 0 };
@@ -98,9 +99,9 @@ export function renderStats(root) {
   }
   const dueTotal = due.reduce((a, [x, y]) => a + x + y, 0);
   const forecast = bars(due.map(([y, m], i) => ({
-    label: i === 0 ? 'Today' : `+${i}d`, parts: [y, m],
-    note: `${i === 0 ? 'Today (with overdue)' : dayFmt(today + i)}: ${y + m} due (${y} young, ${m} mature)`,
-  })), ['c-young', 'c-mature'], { caption: `${dueTotal} due in the next ${fdays} days · ${due[0][0] + due[0][1]} today` });
+    label: i === 0 ? tr('Today') : `+${i}d`, parts: [y, m],
+    note: `${i === 0 ? tr('Today (with overdue)') : dayFmt(today + i)}: ${y + m} due (${y} young, ${m} mature)`,
+  })), ['c-young', 'c-mature'], { caption: tr('{0} due in the next {1} days · {2} today', dueTotal, fdays, due[0][0] + due[0][1]) });
 
   // Reviews per day
   const byDay = new Map();
@@ -116,7 +117,7 @@ export function renderStats(root) {
     const sum = [0, 0, 0, 0];
     for (let k = 0; k < step; k += 1) (byDay.get(d + k) || [0, 0, 0, 0]).forEach((v, j) => { sum[j] += v; });
     const tot = sum.reduce((a, b) => a + b, 0);
-    revBars.push({ label: dayFmt(d), parts: sum, note: `${step > 1 ? `Week of ${dayFmt(d)}` : dayFmt(d)}: ${tot} reviews (${sum[0]} new, ${sum[1]} learning, ${sum[2]} review, ${sum[3]} relearning)` });
+    revBars.push({ label: dayFmt(d), parts: sum, note: tr('{0}: {1} reviews ({2} new, {3} learning, {4} review, {5} relearning)', step > 1 ? tr('Week of {0}', dayFmt(d)) : dayFmt(d), tot, sum[0], sum[1], sum[2], sum[3]) });
   }
   const studiedDays = new Set(inPeriod.map((r) => dayOf(r.at))).size;
 
@@ -162,43 +163,43 @@ export function renderStats(root) {
   const sNames = ['1d', '3d', '1w', '2w', '1mo', '3mo', '6mo', '1y', '1y+'];
 
   const scopeBtn = h('button', { class: 'pill', onclick: async (e) => {
-    const v = await pick(e.currentTarget, [['', 'All decks'], ...deckTree().filter(({ deck: d }) => !d.filtered).map(({ deck: d, depth }) => [d.id, `${' '.repeat(depth * 2)}${d.name}`])], scope);
+    const v = await pick(e.currentTarget, [['', tr('All decks')], ...deckTree().filter(({ deck: d }) => !d.filtered).map(({ deck: d, depth }) => [d.id, `${' '.repeat(depth * 2)}${d.name}`])], scope);
     if (v !== undefined) { scope = v; renderStats(root); }
-  } }, scope ? (deckTree().find(({ deck: d }) => d.id === scope)?.deck.name || 'All decks') : 'All decks');
+  } }, scope ? (deckTree().find(({ deck: d }) => d.id === scope)?.deck.name || tr('All decks')) : tr('All decks'));
   const periodBtn = h('div', { class: 'segmented', role: 'radiogroup' }, PERIODS.map(([v, label]) => h('button', {
     type: 'button', role: 'radio', 'aria-checked': String(v === period), onclick: () => { period = v; renderStats(root); },
   }, label)));
 
   root.replaceChildren(h('div', { class: 'settings study-page stats' },
-    h('div', { class: 'page-head' }, h('h1', { class: 'display' }, 'Stats'), scopeBtn),
+    h('div', { class: 'page-head' }, h('h1', { class: 'display' }, tr('Stats')), scopeBtn),
     periodBtn,
-    card('Today', h('p', { class: 'stat-line' }, todayLine)),
-    card('Cards',
+    card(tr('Today'), h('p', { class: 'stat-line' }, todayLine)),
+    card(tr('Cards'),
       h('div', { class: 'stack-bar' }, [['c-new', count.new], ['c-learn', count.learn], ['c-young', count.young], ['c-mature', count.mature], ['c-susp', count.suspended]]
         .map(([cls, v]) => (v ? h('i', { class: cls, style: `flex:${v}` }) : null))),
-      h('ul', { class: 'stat-grid' }, [['c-new', 'New', count.new], ['c-learn', 'Learning', count.learn], ['c-young', 'Young', count.young], ['c-mature', 'Mature', count.mature], ['c-susp', 'Suspended', count.suspended]]
+      h('ul', { class: 'stat-grid' }, [['c-new', tr('New'), count.new], ['c-learn', tr('Learning'), count.learn], ['c-young', tr('Young'), count.young], ['c-mature', tr('Mature'), count.mature], ['c-susp', tr('Suspended'), count.suspended]]
         .map(([cls, label, v]) => h('li', {}, h('i', { class: cls }), label, h('b', {}, String(v)), h('small', {}, pct(v, totalCards)))))),
-    card('Future due', forecast, legend([['c-young', 'Young'], ['c-mature', 'Mature (21d+)']])),
-    card('Reviews', bars(revBars, ['c-new', 'c-learn', 'c-review', 'c-relearn'], {
-      caption: `${inPeriod.length} reviews · studied ${studiedDays} of ${period} days · ${Math.round(inPeriod.length / Math.max(1, period))} a day on average`,
-    }), legend([['c-new', 'New'], ['c-learn', 'Learning'], ['c-review', 'Review'], ['c-relearn', 'Relearning']])),
-    card('Intervals', bars(buckets.map(([, label], i) => ({ label, parts: [ivlCounts[i]], note: `Up to ${label}: ${ivlCounts[i]} cards` })), ['c-review'], {
-      caption: `Average interval ${avgIvl} day${avgIvl === 1 ? '' : 's'}`,
+    card(tr('Future due'), forecast, legend([['c-young', tr('Young')], ['c-mature', tr('Mature (21d+)')]])),
+    card(tr('Reviews'), bars(revBars, ['c-new', 'c-learn', 'c-review', 'c-relearn'], {
+      caption: tr('{0} reviews · studied {1} of {2} days · {3} a day on average', inPeriod.length, studiedDays, period, Math.round(inPeriod.length / Math.max(1, period))),
+    }), legend([['c-new', tr('New')], ['c-learn', tr('Learning')], ['c-review', tr('Review')], ['c-relearn', tr('Relearning')]])),
+    card(tr('Intervals'), bars(buckets.map(([, label], i) => ({ label, parts: [ivlCounts[i]], note: tr('Up to {0}: {1} cards', label, ivlCounts[i]) })), ['c-review'], {
+      caption: trn(avgIvl, 'Average interval 1 day', 'Average interval {0} days'),
     })),
-    card('True retention',
+    card(tr('True retention'),
       h('table', { class: 'stat-table' },
-        h('thead', {}, h('tr', {}, ['', 'Young', 'Mature', 'Total'].map((t) => h('th', {}, t)))),
-        h('tbody', {}, retRow('Today', 1), retRow('Week', 7), retRow('Month', 30), retRow('Year', 365))),
-      h('p', { class: 'set-note' }, 'Share of review answers that weren’t Again.')),
-    card('Hourly breakdown', bars(hours.map(([n, ok], hr) => ({ label: hourFmt(hr), parts: [n], note: `${hourFmt(hr)}: ${n} reviews, ${pct(ok, n)} correct` })), ['c-review'], {
-      caption: (() => { const best = hours.map(([n, ok], hr) => ({ hr, n, r: n >= 5 ? ok / n : -1 })).sort((a, b) => b.r - a.r)[0]; return best && best.r >= 0 ? `Best hour: ${hourFmt(best.hr)} (${Math.round(best.r * 100)}% correct)` : 'Tap a bar for its numbers.'; })(),
+        h('thead', {}, h('tr', {}, ['', tr('Young'), tr('Mature'), tr('Total')].map((t) => h('th', {}, t)))),
+        h('tbody', {}, retRow(tr('Today'), 1), retRow(tr('Week'), 7), retRow(tr('Month'), 30), retRow(tr('Year'), 365))),
+      h('p', { class: 'set-note' }, tr('Share of review answers that weren’t Again.'))),
+    card(tr('Hourly breakdown'), bars(hours.map(([n, ok], hr) => ({ label: hourFmt(hr), parts: [n], note: `${hourFmt(hr)}: ${n} reviews, ${pct(ok, n)} correct` })), ['c-review'], {
+      caption: (() => { const best = hours.map(([n, ok], hr) => ({ hr, n, r: n >= 5 ? ok / n : -1 })).sort((a, b) => b.r - a.r)[0]; return best && best.r >= 0 ? tr('Best hour: {0} ({1}% correct)', hourFmt(best.hr), Math.round(best.r * 100)) : tr('Tap a bar for its numbers.'); })(),
     })),
-    card('Answer buttons', h('ul', { class: 'stat-grid buttons' }, ['Again', 'Hard', 'Good', 'Easy'].map((label, i) => h('li', {},
+    card(tr('Answer buttons'), h('ul', { class: 'stat-grid buttons' }, [tr('Again'), tr('Hard'), tr('Good'), tr('Easy')].map((label, i) => h('li', {},
       h('i', { class: `ans-dot r${i + 1}` }), label, h('b', {}, String(btn[i])), h('small', {}, pct(btn[i], btnTotal)))))),
-    withS.length ? card('Memory (FSRS)',
-      h('p', { class: 'set-note' }, 'Difficulty'), hist(dVals, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], (i) => `${i * 10}–${i * 10 + 10}%`),
-      h('p', { class: 'set-note' }, 'Stability (days until recall drops to 90%)'), hist(sVals, sEdges, (i) => sNames[i]),
-      h('p', { class: 'set-note' }, `Retrievability (chance of recalling now) · average ${Math.round(rVals.reduce((a, b) => a + b, 0) / rVals.length)}%`),
+    withS.length ? card(tr('Memory (FSRS)'),
+      h('p', { class: 'set-note' }, tr('Difficulty')), hist(dVals, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], (i) => `${i * 10}–${i * 10 + 10}%`),
+      h('p', { class: 'set-note' }, tr('Stability (days until recall drops to 90%)')), hist(sVals, sEdges, (i) => sNames[i]),
+      h('p', { class: 'set-note' }, tr('Retrievability (chance of recalling now) · average {0}%', Math.round(rVals.reduce((a, b) => a + b, 0) / rVals.length))),
       hist(rVals, [50, 60, 70, 80, 85, 90, 95, 100], (i) => ['<50%', '50–60%', '60–70%', '70–80%', '80–85%', '85–90%', '90–95%', '95%+'][i])) : null));
 }
 

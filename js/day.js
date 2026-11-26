@@ -8,6 +8,7 @@ import { askText, tell, snack } from './ui.js';
 import { sharedTodosOn, sharedEventsOn, isSharedDone, toggleShared, nameOf } from './social.js';
 import { postponeTomorrow, postponePick } from './postpone.js';
 import { openFolderSheet } from './folders.js';
+import { tr, trn } from './i18n.js';
 
 let hourLabels = null;
 const hourLabel = (hr) => (hourLabels ||= Array.from({ length: 24 }, (_, i) => fmt({ hour: 'numeric' }).format(new Date(2000, 0, 1, i))))[hr];
@@ -29,21 +30,21 @@ function tracker(t, key) {
 
   if (t.track === 'distance') {
     return h('span', { class: 'tracker' }, h('button', {
-      class: `track-pill${value ? ' has' : ''}`, 'aria-label': `Distance for ${t.title}: ${value ? formatKm(value) : 'none'}`,
+      class: `track-pill${value ? ' has' : ''}`, 'aria-label': tr('Distance for {0}: {1}', t.title, value ? formatKm(value) : tr('none')),
       onclick: async () => {
-        const input = await askText({ title: t.title, message: 'Distance (km)', value: value ? String(value) : '', placeholder: 'e.g. 5.2', inputmode: 'decimal' });
+        const input = await askText({ title: t.title, message: tr('Distance (km)'), value: value ? String(value) : '', placeholder: tr('e.g. 5.2'), inputmode: 'decimal' });
         if (input === null) return;
         const n = Number(input.trim().replace(',', '.') || 0);
         if (Number.isFinite(n) && n >= 0) setValue(t, key, Math.round(n * 100) / 100);
       },
-    }, value ? formatKm(value) : '0 km'));
+    }, value ? formatKm(value) : tr('0 km')));
   }
 
   if (t.track === 'count') {
     return h('span', { class: 'tracker' }, h('button', {
-      class: `track-pill${value ? ' has' : ''}`, 'aria-label': `Count for ${t.title}: ${value || 'none'}`,
+      class: `track-pill${value ? ' has' : ''}`, 'aria-label': tr('Count for {0}: {1}', t.title, value || tr('none')),
       onclick: async () => {
-        const input = await askText({ title: t.title, message: 'Count', value: value ? String(value) : '', inputmode: 'decimal' });
+        const input = await askText({ title: t.title, message: tr('Count'), value: value ? String(value) : '', inputmode: 'decimal' });
         if (input === null) return;
         const n = Number(input.trim() || 0);
         if (Number.isFinite(n) && n >= 0) setValue(t, key, n);
@@ -55,11 +56,11 @@ function tracker(t, key) {
   const paused = timerPaused(t, key);
   const pill = h('button', {
     class: `track-pill${value || running ? ' has' : ''}${running ? ' running' : ''}${paused ? ' paused' : ''}`,
-    'aria-label': `Time for ${t.title}: ${value ? formatDuration(value) : 'none'}`,
+    'aria-label': tr('Time for {0}: {1}', t.title, value ? formatDuration(value) : tr('none')),
     onclick: async () => {
       if (running || paused) return;
       const mins = value ? `${Math.floor(value / 3600)}:${String(Math.round((value % 3600) / 60)).padStart(2, '0')}` : '';
-      const input = await askText({ title: t.title, message: 'Time spent: minutes, or h:mm', value: mins, placeholder: 'e.g. 45 or 1:30', inputmode: 'numeric' });
+      const input = await askText({ title: t.title, message: tr('Time spent: minutes, or h:mm'), value: mins, placeholder: tr('e.g. 45 or 1:30'), inputmode: 'numeric' });
       if (input === null) return;
       const secs = parseMinutes(input);
       if (secs !== null) setValue(t, key, secs);
@@ -72,10 +73,10 @@ function tracker(t, key) {
   // Running: ⏸ pause + ■ stop. Paused: ▶ resume + ■ stop. Idle: ▶ start.
   const btn = (label, ic, fn, cls = '') => h('button', { class: `track-btn${cls}`, 'aria-label': label, onclick: fn }, icon(ic));
   const buttons = running
-    ? [btn('Pause stopwatch', ICONS.pause, () => pauseTimer(t), ' running'), btn('Stop stopwatch', ICONS.stop, () => stopTimer(t))]
+    ? [btn(tr('Pause stopwatch'), ICONS.pause, () => pauseTimer(t), ' running'), btn(tr('Stop stopwatch'), ICONS.stop, () => stopTimer(t))]
     : paused
-      ? [btn('Resume stopwatch', ICONS.play, () => startTimer(t, key), ' running'), btn('Stop stopwatch', ICONS.stop, () => stopTimer(t))]
-      : [btn('Start stopwatch', ICONS.play, () => startTimer(t, key))];
+      ? [btn(tr('Resume stopwatch'), ICONS.play, () => startTimer(t, key), ' running'), btn(tr('Stop stopwatch'), ICONS.stop, () => stopTimer(t))]
+      : [btn(tr('Start stopwatch'), ICONS.play, () => startTimer(t, key))];
   return h('span', { class: 'tracker' }, pill, ...buttons);
 }
 
@@ -288,7 +289,7 @@ function makeMovable(li, row, t) {
     };
     if (to === from) return; // just rearranged
     const name = to ? cur().categories.find((c) => c.id === to)?.name : null;
-    snack(name ? `Moved to ${name}` : 'Moved out of the folder', { action: 'Undo', onAction: undo });
+    snack(name ? tr('Moved to {0}', name) : tr('Moved out of the folder'), { action: tr('Undo'), onAction: undo });
   };
 
   row.addEventListener('pointerup', end);
@@ -303,12 +304,12 @@ function makeMovable(li, row, t) {
 function dueTag(t, key) {
   const left = daysBetween(key, t.due);
   const text = left > 0 ? `D-${left}` : left === 0 ? 'D-Day' : `D+${-left}`;
-  return h('span', { class: `due-tag${left <= 0 ? ' due-now' : ''}`, 'aria-label': `Due ${t.due}` }, text);
+  return h('span', { class: `due-tag${left <= 0 ? ' due-now' : ''}`, 'aria-label': tr('Due {0}', t.due) }, text);
 }
 
 // A one-off to-do carried over from an earlier day shows that day, small and gray.
 function laterTag(t, key) {
-  return h('span', { class: 'due-tag', 'aria-label': `Moved from ${t.date}` }, fmt({ month: 'short', day: 'numeric' }).format(parseKey(t.date)));
+  return h('span', { class: 'due-tag', 'aria-label': tr('Moved from {0}', t.date) }, fmt({ month: 'short', day: 'numeric' }).format(parseKey(t.date)));
 }
 const tagFor = (t, key, done) => (done ? null : hasDue(t) ? dueTag(t, key) : rollsOver(t) && t.date < key ? laterTag(t, key) : null);
 
@@ -324,16 +325,16 @@ function todoItem(t, key, actions) {
     h('button', { class: 'todo-title', onclick: () => actions.edit('todo', t, key) },
       t.title,
       starred ? h('span', { class: 'mark star', 'aria-hidden': 'true' }, '★') : null,
-      t.sharedWith?.length ? h('span', { class: 'mark shared-mark', 'aria-label': 'Shared' }, icon(ICONS.people)) : null,
+      t.sharedWith?.length ? h('span', { class: 'mark shared-mark', 'aria-label': tr('Shared') }, icon(ICONS.people)) : null,
       tagFor(t, key, done)),
     isTracked(t) ? tracker(t, key) : null);
   const covered = coveredOn(t, key);
   const li = h('li', { class: `todo${done ? ' done' : ''}${covered ? ' covered' : ''}${starred ? ' imp' : ''}`, 'data-id': t.id },
     h('div', { class: 'todo-actions' },
-      h('button', { class: 'todo-act', 'aria-label': `Postpone ${t.title} to tomorrow`, onclick: () => postponeTomorrow(t, key) },
-        icon(ICONS.arrow), h('span', {}, 'Tmrw')),
-      h('button', { class: 'todo-act', 'aria-label': `Postpone ${t.title} to a date`, onclick: () => { closeRow(row); postponePick(t, key); } },
-        icon(ICONS.calendar), h('span', {}, 'Date'))),
+      h('button', { class: 'todo-act', 'aria-label': tr('Postpone {0} to tomorrow', t.title), onclick: () => postponeTomorrow(t, key) },
+        icon(ICONS.arrow), h('span', {}, tr('Tmrw'))),
+      h('button', { class: 'todo-act', 'aria-label': tr('Postpone {0} to a date', t.title), onclick: () => { closeRow(row); postponePick(t, key); } },
+        icon(ICONS.calendar), h('span', {}, tr('Date')))),
     row);
   makeSwipeable(li, row);
   makeMovable(li, row, t);
@@ -376,7 +377,7 @@ function folderTree(todos, key, actions, opts = {}, section = 'todo') {
       if (!group || group.length < 2) { items.push(todoItem(t, key, actions)); continue; }
       if (group[0] !== t) continue;
       const met = group.some((x) => isDone(x, key));
-      items.push(h('li', { class: `tie${met ? ' met' : ''}`, 'aria-label': 'Do one of these' },
+      items.push(h('li', { class: `tie${met ? ' met' : ''}`, 'aria-label': tr('Do one of these') },
         h('ul', { class: 'todos tie-list' }, group.map((x) => todoItem(x, key, actions)))));
     }
     const folders = childCategories(catId).filter(shows).map((c) => {
@@ -389,19 +390,19 @@ function folderTree(todos, key, actions, opts = {}, section = 'todo') {
           style: c.color ? `--folder-line:${c.color}` : null,
           onclick: () => { c.open = !open; save(); },
         },
-        h('button', { class: 'folder-toggle', 'aria-expanded': String(open), 'aria-label': `${open ? 'Close' : 'Open'} ${c.name}` }, icon(ICONS.right)),
+        h('button', { class: 'folder-toggle', 'aria-expanded': String(open), 'aria-label': `${open ? tr('Close') : tr('Open')} ${c.name}` }, icon(ICONS.right)),
         h('button', {
-          class: 'folder-name', 'aria-label': `Edit folder ${c.name}`,
+          class: 'folder-name', 'aria-label': tr('Edit folder {0}', c.name),
           onclick: (e) => {
             e.stopPropagation();
             openFolderSheet({ cat: c, onSubfolder: () => {} });
           },
         }, c.name),
-        c.sharedWith?.length ? h('span', { class: 'mark shared-mark', 'aria-label': 'Shared' }, icon(ICONS.people)) : null,
+        c.sharedWith?.length ? h('span', { class: 'mark shared-mark', 'aria-label': tr('Shared') }, icon(ICONS.people)) : null,
         left ? h('span', { class: 'folder-count' }, String(left)) : null,
         h('span', { class: 'spacer' }),
         h('button', {
-          class: 'icon-btn folder-add', 'aria-label': `Add to-do in ${c.name}`,
+          class: 'icon-btn folder-add', 'aria-label': tr('Add to-do in {0}', c.name),
           onclick: (e) => { e.stopPropagation(); actions.create({ kind: 'todo', date: key, category: c.id, ...opts }); },
         }, icon(ICONS.plus))),
         h('ul', { class: 'todos' }, branch(c.id)));
@@ -416,12 +417,12 @@ function folderTree(todos, key, actions, opts = {}, section = 'todo') {
 function sharedItem(t, key) {
   const done = isSharedDone(t, key);
   const starred = isStarred(t, key);
-  const details = () => tell(t.title, [`Shared by ${nameOf(t.owner)}`, t.folder ? `Folder: ${t.folder}` : '', t.notes || ''].filter(Boolean).join('\n'));
+  const details = () => tell(t.title, [tr('Shared by {0}', nameOf(t.owner)), t.folder ? tr('Folder: {0}', t.folder) : '', t.notes || ''].filter(Boolean).join('\n'));
   return h('li', { class: `todo shared${done ? ' done' : ''}${starred ? ' imp' : ''}` },
     h('div', { class: 'todo-row' },
       h('button', {
         class: 'mark-btn', role: 'checkbox', 'aria-checked': String(done), 'aria-label': `Done: ${t.title}`,
-        onclick: () => toggleShared(t, key).catch((e) => tell('Not saved', e.message)),
+        onclick: () => toggleShared(t, key).catch((e) => tell(tr('Not saved'), e.message)),
       }, h('span', { class: 'dash' })),
       h('button', { class: 'todo-title', onclick: details },
         t.title,
@@ -467,16 +468,16 @@ function todoColumn(key, actions) {
     ? h('button', {
       class: `section-label stats-toggle${showStats ? ' open' : ''}`, 'aria-expanded': String(showStats),
       onclick: () => { showStats = !showStats; actions.refresh(); },
-    }, 'Routines', count(routines), icon(ICONS.right))
-    : h('h3', { class: 'section-label' }, 'Routines', count(routines));
+    }, tr('Routines'), count(routines), icon(ICONS.right))
+    : h('h3', { class: 'section-label' }, tr('Routines'), count(routines));
 
   return h('div', { class: 'col' }, h('div', { class: 'col-scroll', 'data-scroll': 'todos' },
     h('section', { class: 'todo-section routines' },
-      h('div', { class: 'section-head', 'data-drop': '' }, routineTitle, folderBtn('New routine folder', { repeat: 'daily' }), plus('Add routine', { repeat: 'daily' })),
+      h('div', { class: 'section-head', 'data-drop': '' }, routineTitle, folderBtn(tr('New routine folder'), { repeat: 'daily' }), plus(tr('Add routine'), { repeat: 'daily' })),
       tracked.length && showStats ? routineStatsList(tracked) : null,
       folderTree(routines, key, actions, { repeat: 'daily' }, 'routine')),
     h('section', { class: 'todo-section' },
-      h('div', { class: 'section-head', 'data-drop': '' }, h('h3', { class: 'section-label' }, 'To-do', count(regular)), folderBtn('New folder'), plus('Add to-do')),
+      h('div', { class: 'section-head', 'data-drop': '' }, h('h3', { class: 'section-label' }, tr('To-do'), count(regular)), folderBtn(tr('New folder')), plus(tr('Add to-do'))),
       folderTree(regular, key, actions, {}, 'todo')),
     sharedSection(key)));
 }
@@ -488,7 +489,7 @@ function sharedSection(key) {
   const left = list.filter((t) => !isSharedDone(t, key)).length;
   return h('section', { class: 'todo-section shared-section' },
     h('div', { class: 'section-head' },
-      h('h3', { class: 'section-label' }, 'Shared', left ? h('span', { class: 'section-count' }, String(left)) : null)),
+      h('h3', { class: 'section-label' }, tr('Shared'), left ? h('span', { class: 'section-count' }, String(left)) : null)),
     h('ul', { class: 'todos root' }, list.map((t) => sharedItem(t, key))));
 }
 
@@ -529,19 +530,19 @@ function scheduleColumn(key, actions) {
   for (let hr = 1; hr < 24; hr++) {
     const label = hourLabel(hr);
     hours.push(h('button', {
-      class: 'hour', style: `top:${hr * HOUR_PX}px`, 'aria-label': `Add at ${label}`,
+      class: 'hour', style: `top:${hr * HOUR_PX}px`, 'aria-label': tr('Add at {0}', label),
       onclick: () => actions.create({ kind: 'event', date: key, hour: hr }),
     }, h('span', {}, label)));
   }
   // Midnight row has no label (keeps the top clean) but is still tappable.
   hours.unshift(h('button', {
-    class: 'hour', style: 'top:0;border-top:0', 'aria-label': 'Add at midnight',
+    class: 'hour', style: 'top:0;border-top:0', 'aria-label': tr('Add at midnight'),
     onclick: () => actions.create({ kind: 'event', date: key, hour: 0 }),
   }));
 
   // A friend's shared event opens a details card instead of the editor.
   const open = (e) => (e.shared
-    ? tell(e.title, [`Shared by ${nameOf(e.owner)}`, e.allDay ? 'All day' : `${shortTime(e.start)}–${shortTime(e.end)}`, e.notes || ''].filter(Boolean).join('\n'))
+    ? tell(e.title, [tr('Shared by {0}', nameOf(e.owner)), e.allDay ? tr('All day') : `${shortTime(e.start)}–${shortTime(e.end)}`, e.notes || ''].filter(Boolean).join('\n'))
     : actions.edit('event', e));
   const cls = (e) => `event${e.important ? ' imp' : ''}${e.shared ? ' shared' : ''}`;
 
@@ -634,7 +635,7 @@ export function renderDay(root, key, actions) {
   if (sameDay) root.querySelectorAll('[data-scroll]').forEach((el) => { scrolls[el.dataset.scroll] = el.scrollTop; });
 
   root.dataset.date = key;
-  const divider = h('div', { class: 'divider', role: 'separator', 'aria-label': 'Drag to stretch to-do or schedule' }, h('span', { class: 'grip' }));
+  const divider = h('div', { class: 'divider', role: 'separator', 'aria-label': tr('Drag to stretch to-do or schedule') }, h('span', { class: 'grip' }));
   const columns = h('div', { class: 'columns' }, todoColumn(key, actions), divider, scheduleColumn(key, actions));
   setShare(columns, shareFor(layout));
   makeStretchable(columns, divider);

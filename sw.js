@@ -1,5 +1,5 @@
 // Bump CACHE whenever any file in ASSETS changes, so installed copies update.
-const CACHE = 'planner-v113';
+const CACHE = 'planner-v114';
 const ASSETS = [
   './',
   'index.html',
@@ -44,6 +44,13 @@ const ASSETS = [
   'js/tex.js',
   'js/studytypes.js',
   'js/occlusion.js',
+  'js/i18n.js',
+  'js/platform.js',
+  'js/lang/ko.js',
+  'js/lang/ja.js',
+  'js/lang/zh.js',
+  'js/lang/es.js',
+  'js/lang/fr.js',
   'js/search.js',
   'js/motion.js',
   'js/cinema.js',
@@ -52,6 +59,8 @@ const ASSETS = [
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-mono-512.png',
+  'icons/badge-96.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -90,7 +99,7 @@ self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
   event.waitUntil(self.registration.showNotification(data.title || 'Planner', {
-    body: data.body || '', tag: data.tag || undefined, icon: 'icons/icon-192.png', data: { view: data.view || '' },
+    body: data.body || '', tag: data.tag || undefined, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', data: { view: data.view || '' },
   }));
 });
 

@@ -1,6 +1,8 @@
 // Bottom sheets (<dialog class="sheet">) slide away instead of vanishing, their backdrop
 // fades, and they can be dragged down by the grabber / header to close, like iOS sheets.
 // Only transform / opacity move. Code keeps calling sheet.close() / showModal() as before.
+import { onBack } from './platform.js';
+
 const CLOSE_MS = 220;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -35,10 +37,21 @@ function enhance(sheet) {
   };
   // Reopened while still sliding away: finish closing properly (its 'close' listeners run),
   // then open fresh.
+  // Android Back closes it (or runs its own leave step, e.g. "Discard changes?").
+  let release = () => {};
+  const watchBack = () => {
+    release = onBack(async () => {
+      await (sheet.backAction ? sheet.backAction() : sheet.close());
+      if (sheet.open) watchBack(); // it stayed open (the leave step was cancelled)
+    });
+  };
   sheet.showModal = () => {
     if (sheet.classList.contains('closing')) finish();
     realShow();
+    release();
+    watchBack();
   };
+  sheet.addEventListener('close', () => release());
 
   // Drag down from the grabber or the header (not its buttons).
   let start = null;

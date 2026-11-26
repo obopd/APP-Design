@@ -12,6 +12,7 @@ import {
   noteChangeCount, onStudyChange,
 } from './study.js';
 import { mediaRefs } from './cardtext.js';
+import { tr, trn } from './i18n.js';
 
 const BUCKET = 'study-media';
 const TYPES = {
@@ -102,7 +103,7 @@ export function fillMedia(root, { autoplay = false } = {}) {
       return;
     }
     const audio = new Audio();
-    const btn = h('button', { type: 'button', class: 'snd-btn', 'aria-label': 'Play sound', onclick: (e) => {
+    const btn = h('button', { type: 'button', class: 'snd-btn', 'aria-label': tr('Play sound'), onclick: (e) => {
       e.stopPropagation();
       mediaUrl(name).then((url) => { if (!url) return; if (audio.src !== url) audio.src = url; audio.currentTime = 0; audio.play().catch(() => {}); });
     } }, icon(ICONS.play));

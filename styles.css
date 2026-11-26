@@ -1712,3 +1712,12 @@ i.c-susp { background: #e0b100; }
 /* A long deck name shortens with "…" instead of widening the page. */
 .study-page { grid-template-columns: minmax(0, 1fr); }
 .study-page > * { min-width: 0; }
+
+/* Languages: Korean / Japanese / Chinese headings use the phone's own bold sans for their
+   letters (Fraunces has none; a faux-bold serif looks poor); Latin and numbers stay in
+   Fraunces. Korean breaks lines between words, not inside them. */
+:root:is(:lang(ko), :lang(ja), :lang(zh)) { --display: "Fraunces", system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans CJK KR", "Hiragino Sans", "PingFang SC", sans-serif; }
+:root:lang(ko) body { word-break: keep-all; }
+
+/* Android: no pull-to-refresh or overscroll glow fighting the app's own swipes. */
+.android, .android body { overscroll-behavior-y: none; }

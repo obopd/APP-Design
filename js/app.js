@@ -27,6 +27,8 @@ import { renderBrowse, browseFor } from './studybrowse.js';
 import { renderStats } from './studystats.js';
 import { uploadMedia, onMediaChange, cleanupMedia } from './studymedia.js';
 import { snack, tell, pick } from './ui.js';
+import { tr, trn } from './i18n.js';
+import { syncBack } from './platform.js';
 
 const calendarView = document.getElementById('view-calendar');
 const calendarEl = document.getElementById('calendar');
@@ -281,6 +283,17 @@ function render() {
   }
 
   fitTab();
+  // Android Back: a day → the month, the expanded grid → normal, another tab → the first one.
+  const home = studyOn() ? 'decks' : 'calendar';
+  syncBack('tab', view.tab !== home, () => { view.tab = home; render(); });
+  syncBack('expand', view.tab === 'calendar' && !view.selected && !!view.expand, () => {
+    view.expand = null;
+    localStorage.setItem(EXPAND_KEY, '');
+    render();
+  });
+  syncBack('day', view.tab === 'calendar' && !!view.selected, () => actions.showMonth());
+  if (view.tab !== 'chat') syncBack('chat', false);
+  if (view.tab !== 'decks') syncBack('deck', false);
   if (view.tab !== 'write' && isEditing()) finishEditing();
   if (view.tab !== 'preview') leavePreview(); // stop a playing video
 
@@ -366,7 +379,7 @@ function paintBell() {
   const n = bellEl.hidden ? 0 : unseenCount();
   bellBadge.hidden = !n;
   bellBadge.textContent = n > 9 ? '9+' : String(n);
-  bellEl.setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
+  bellEl.setAttribute('aria-label', n ? tr('Notifications, {0} new', n) : tr('Notifications'));
   paintAppBadge();
 }
 
@@ -421,7 +434,7 @@ setBrowseHook((q) => { browseFor(q); view.tab = 'browse'; render(); });
 const afterSwitch = () => { if (!studyOn()) leaveStudy(); fitTab(); render(); };
 setModeMenu(async (anchor) => {
   const now = currentMode();
-  const to = await pick(anchor, [['planner', 'Planner'], ['film', 'Film'], ['study', 'Study']], now);
+  const to = await pick(anchor, [['planner', tr('Planner')], ['film', tr('Film')], ['study', tr('Study')]], now);
   if (to && to !== now) switchMode(to, afterSwitch);
 });
 const apkgInput = document.getElementById('apkg-input');
@@ -429,13 +442,13 @@ apkgInput.addEventListener('change', async () => {
   const file = apkgInput.files[0];
   apkgInput.value = '';
   if (!file) return;
-  snack('Importing…');
+  snack(tr('Importing…'));
   try {
     const { importApkg } = await import('./anki.js');
-    const r = await importApkg(file, { onProgress: (i, n) => snack(`Images ${i} / ${n}`) });
-    tell('Imported', `${r.notes} notes · ${r.cards} cards · ${r.reviews} past reviews${r.media ? ` · ${r.media} images and sounds` : ''}${r.skipped ? ` · ${r.skipped} already here` : ''}.`);
+    const r = await importApkg(file, { onProgress: (i, n) => snack(tr('Images {0} / {1}', i, n)) });
+    tell(tr('Imported'), [tr('{0} notes', r.notes), tr('{0} cards', r.cards), tr('{0} past reviews', r.reviews), r.media ? tr('{0} images and sounds', r.media) : '', r.skipped ? tr('{0} already here', r.skipped) : ''].filter(Boolean).join(' · '));
   } catch (e) {
-    tell('Couldn’t import', e.message);
+    tell(tr('Couldn’t import'), e.message);
   }
 });
 loadStudy();
@@ -575,6 +588,8 @@ if ('serviceWorker' in navigator) {
 applyTheme();
 render();
 refreshReminders();
+// The page's own labels (index.html) in the chosen language.
+document.querySelectorAll('[aria-label]').forEach((el) => el.setAttribute('aria-label', tr(el.getAttribute('aria-label'))));
 setupSheets();
 
 // Notification taps open the right tab (the service worker sends the view, or #view= on a cold start).

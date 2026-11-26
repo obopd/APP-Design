@@ -7,15 +7,17 @@ import { ask, tell, askText, pick, snack } from './ui.js';
 import {
   noteTypes, noteType, notesOfType, editableType, isBuiltinType, saveNoteType, addNoteType, fieldNameProblem,
   renameField, addField, removeField, moveField, templateRemoval, removeTemplate, deleteNoteType, cardsToAdd,
-  cardsOfNote, deckPath,
+  cardsOfNote, deckPath, shownName,
 } from './study.js';
 import { renderCard, safeFragment, styleClass } from './cardtext.js';
 import { fillMedia } from './studymedia.js';
 import { paintOcclusion } from './occlusion.js';
+import { tr, trn } from './i18n.js';
 
 const sheet = document.getElementById('nt-sheet');
 sheet.addEventListener('click', (e) => { if (e.target === sheet) leave(); });
 sheet.addEventListener('cancel', (e) => { e.preventDefault(); leave(); });
+sheet.backAction = () => leave(); // Android Back
 
 let onDone = () => {};
 let leave = () => sheet.close();
@@ -23,9 +25,9 @@ sheet.addEventListener('close', () => onDone());
 
 const head = (left, title, ...right) => h('div', { class: 'sheet-head' },
   left, h('span', { class: 'spacer' }), h('span', { class: 'sheet-title display' }, title), h('span', { class: 'spacer' }), ...right);
-const closeBtn = () => h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => sheet.close() }, icon(ICONS.close));
-const backBtn = (to, label = 'Back') => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick: to }, icon(ICONS.left));
-const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const closeBtn = () => h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Close'), onclick: () => sheet.close() }, icon(ICONS.close));
+const backBtn = (to, label = tr('Back|nav')) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, onclick: to }, icon(ICONS.left));
+
 const show = (...kids) => {
   sheet.replaceChildren(h('div', { class: 'nt-page' }, h('div', { class: 'grabber' }), ...kids));
   sheet.scrollTop = 0;
@@ -43,20 +45,20 @@ export function openNoteTypes({ typeId = null, onClose = () => {} } = {}) {
 function listPage() {
   leave = () => sheet.close();
   const add = async (e) => {
-    const base = await pick(e.currentTarget, noteTypes().map((t) => [t.id, `Copy of ${t.name}`]));
+    const base = await pick(e.currentTarget, noteTypes().map((t) => [t.id, tr('Copy of {0}', shownName(t.name))]));
     if (!base) return;
-    const name = await askText({ title: 'New note type', value: `${noteType(base).name} copy`, ok: 'Create' });
+    const name = await askText({ title: tr('New note type'), value: tr('{0} copy', shownName(noteType(base).name)), ok: tr('Create') });
     if (!name || !name.trim()) return;
     typePage(addNoteType(base, name).id);
   };
   show(
-    head(closeBtn(), 'Note types', h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Add note type', onclick: add }, icon(ICONS.plus))),
+    head(closeBtn(), tr('Note types'), h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Add note type'), onclick: add }, icon(ICONS.plus))),
     h('ul', { class: 'nt-list' }, noteTypes().map((t) => h('li', {},
       h('button', { type: 'button', class: 'nt-row', onclick: () => typePage(t.id) },
-        h('span', { class: 'nt-name' }, t.name),
-        h('small', {}, count(notesOfType(t.id).length, 'note')),
+        h('span', { class: 'nt-name' }, shownName(t.name)),
+        h('small', {}, trn(notesOfType(t.id).length, '1 note', '{0} notes')),
         icon(ICONS.right))))),
-    h('p', { class: 'set-note' }, 'A note type sets a note’s fields, the cards it makes and how they look.'));
+    h('p', { class: 'set-note' }, tr('A note type sets a note’s fields, the cards it makes and how they look.')));
 }
 
 /* ---------- One note type ---------- */
@@ -69,22 +71,22 @@ function typePage(id) {
 
   const more = async (e) => {
     const v = await pick(e.currentTarget, [
-      ['rename', 'Rename'], ['copy', 'Make a copy'],
-      ...(isBuiltinType(id) ? [] : [['delete', 'Delete note type']]),
+      ['rename', tr('Rename')], ['copy', tr('Make a copy')],
+      ...(isBuiltinType(id) ? [] : [['delete', tr('Delete note type')]]),
     ]);
     if (v === 'rename') {
-      const name = await askText({ title: 'Rename note type', value: t.name, ok: 'Save' });
+      const name = await askText({ title: tr('Rename note type'), value: t.name, ok: tr('Save') });
       if (name && name.trim()) { t.name = name.trim(); saveNoteType(t); again(); }
     }
     if (v === 'copy') {
-      const name = await askText({ title: 'Copy note type', value: `${t.name} copy`, ok: 'Create' });
+      const name = await askText({ title: tr('Copy note type'), value: tr('{0} copy', shownName(t.name)), ok: tr('Create') });
       if (name && name.trim()) typePage(addNoteType(id, name).id);
     }
     if (v === 'delete') {
       const ok = await ask({
-        title: `Delete “${t.name}”?`,
-        message: nNotes ? `Its ${count(nNotes, 'note')} and their cards are deleted too.` : 'No notes use it.',
-        ok: 'Delete', danger: true,
+        title: tr('Delete “{0}”?', shownName(t.name)),
+        message: nNotes ? trn(nNotes, 'Its 1 note and its cards are deleted too.', 'Its {0} notes and their cards are deleted too.') : tr('No notes use it.'),
+        ok: tr('Delete'), danger: true,
       });
       if (ok) { deleteNoteType(id); listPage(); }
     }
@@ -92,16 +94,16 @@ function typePage(id) {
 
   const fieldMenu = async (e, f, i) => {
     const v = await pick(e.currentTarget, [
-      ['rename', 'Rename'],
-      ...(i > 0 ? [['up', 'Move up']] : []),
-      ...(i < t.fields.length - 1 ? [['down', 'Move down']] : []),
-      ...(t.fields.length > 1 && !Object.values(t.io || {}).includes(f) ? [['delete', 'Delete']] : []),
+      ['rename', tr('Rename')],
+      ...(i > 0 ? [['up', tr('Move up')]] : []),
+      ...(i < t.fields.length - 1 ? [['down', tr('Move down')]] : []),
+      ...(t.fields.length > 1 && !Object.values(t.io || {}).includes(f) ? [['delete', tr('Delete')]] : []),
     ]);
     if (v === 'rename') {
-      const name = await askText({ title: 'Rename field', value: f, ok: 'Save' });
+      const name = await askText({ title: tr('Rename field'), value: f, ok: tr('Save') });
       if (name == null || name.trim() === f) return;
       const why = fieldNameProblem(t, name, f);
-      if (why) { tell('Can’t use that name', why); return; }
+      if (why) { tell(tr('Can’t use that name'), why); return; }
       renameField(t, f, name);
       again();
     }
@@ -109,60 +111,60 @@ function typePage(id) {
     if (v === 'delete') {
       const used = notesOfType(id).filter((n) => String(n.fields?.[f] || '').trim()).length;
       const ok = await ask({
-        title: `Delete the field “${f}”?`,
-        message: used ? `What ${count(used, 'note has', 'notes have')} in it is deleted too.` : 'No note has anything in it.',
-        ok: 'Delete', danger: true,
+        title: tr('Delete the field “{0}”?', f),
+        message: used ? trn(used, 'What 1 note has in it is deleted too.', 'What {0} notes have in it is deleted too.') : tr('No note has anything in it.'),
+        ok: tr('Delete'), danger: true,
       });
       if (ok) { removeField(t, f); again(); }
     }
   };
   const newField = async () => {
-    const name = await askText({ title: 'New field', placeholder: 'e.g. Example', ok: 'Add' });
+    const name = await askText({ title: tr('New field'), placeholder: tr('e.g. Example'), ok: tr('Add') });
     if (name == null) return;
     const why = fieldNameProblem(t, name);
-    if (why) { tell('Can’t use that name', why); return; }
+    if (why) { tell(tr('Can’t use that name'), why); return; }
     addField(t, name);
     again();
   };
   const newCard = async () => {
     const draft = editableType(id);
     const n = draft.templates.length + 1;
-    draft.templates.push({ name: `Card ${n}`, front: `{{${draft.fields[1] || draft.fields[0]}}}`, back: `{{FrontSide}}<hr id=answer>{{${draft.fields[0]}}}` });
+    draft.templates.push({ name: tr('Card {0}', n), front: `{{${draft.fields[1] || draft.fields[0]}}}`, back: `{{FrontSide}}<hr id=answer>{{${draft.fields[0]}}}` });
     const adds = cardsToAdd(draft);
-    if (adds && !await ask({ title: 'Add a card type?', message: `Each note of this type gets one more card: ${count(adds, 'new card')}.`, ok: 'Add' })) return;
+    if (adds && !await ask({ title: tr('Add a card type?'), message: trn(adds, 'Each note of this type gets one more card: 1 new card.', 'Each note of this type gets one more card: {0} new cards.'), ok: tr('Add') })) return;
     saveNoteType(draft);
     templatePage(id, draft.templates.length - 1);
   };
 
   show(
-    head(backBtn(listPage, 'Note types'), t.name,
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'More', onclick: more }, icon(ICONS.more))),
-    h('p', { class: 'set-note nt-sub' }, `${count(nNotes, 'note')}${t.cloze ? ' · Cloze' : ''}`),
+    head(backBtn(listPage, tr('Note types')), shownName(t.name),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('More'), onclick: more }, icon(ICONS.more))),
+    h('p', { class: 'set-note nt-sub' }, `${trn(nNotes, '1 note', '{0} notes')}${t.cloze ? ` · ${tr('Cloze')}` : ''}`),
     h('div', { class: 'section-head nt-head' },
-      h('h3', { class: 'section-label display' }, 'Fields'),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Add field', onclick: newField }, icon(ICONS.plus))),
+      h('h3', { class: 'section-label display' }, tr('Fields')),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Add field'), onclick: newField }, icon(ICONS.plus))),
     h('ul', { class: 'nt-list' }, t.fields.map((f, i) => h('li', {},
       h('button', { type: 'button', class: 'nt-row', onclick: (e) => fieldMenu(e, f, i) },
-        h('span', { class: 'nt-name' }, f), i === 0 ? h('small', {}, 'Sorts & checks duplicates') : null, icon(ICONS.more))))),
+        h('span', { class: 'nt-name' }, shownName(f)), i === 0 ? h('small', {}, tr('Sorts & checks duplicates')) : null, icon(ICONS.more))))),
     h('div', { class: 'section-head nt-head' },
-      h('h3', { class: 'section-label display' }, t.cloze ? 'Card' : 'Cards'),
-      t.cloze ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Add card type', onclick: newCard }, icon(ICONS.plus))),
+      h('h3', { class: 'section-label display' }, t.cloze ? tr('Card') : tr('Cards')),
+      t.cloze ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Add card type'), onclick: newCard }, icon(ICONS.plus))),
     h('ul', { class: 'nt-list' }, t.templates.map((tp, i) => h('li', {},
       h('button', { type: 'button', class: 'nt-row', onclick: () => templatePage(id, i) },
-        h('span', { class: 'nt-name' }, tp.name || `Card ${i + 1}`), h('small', {}, 'Front · Back · Styling'), icon(ICONS.right))))),
-    t.io ? h('p', { class: 'set-note' }, `One card for each box drawn over the picture (“${t.io.occl}” keeps the boxes, “${t.io.image}” the picture).`)
-      : t.cloze ? h('p', { class: 'set-note' }, 'A cloze note makes one card for each {{c1::…}}, {{c2::…}} number.') : null);
+        h('span', { class: 'nt-name' }, shownName(tp.name) || tr('Card {0}', i + 1)), h('small', {}, tr('Front · Back · Styling')), icon(ICONS.right))))),
+    t.io ? h('p', { class: 'set-note' }, tr('One card for each box drawn over the picture (“{0}” keeps the boxes, “{1}” the picture).', shownName(t.io.occl), shownName(t.io.image)))
+      : t.cloze ? h('p', { class: 'set-note' }, tr('A cloze note makes one card for each {{c1::…}}, {{c2::…}} number.')) : null);
 }
 
 /* ---------- One card type: front, back, styling ---------- */
 
-const PARTS = [['front', 'Front'], ['back', 'Back'], ['css', 'Styling']];
+const PARTS = [['front', tr('Front')], ['back', tr('Back')], ['css', tr('Styling')]];
 
 // A note to preview with: the first one of this type that makes this card, else the field names.
 function sampleNote(t, ord) {
   for (const n of notesOfType(t.id)) if (cardsOfNote(n.id).some((c) => c.ord === ord)) return { note: n, deck: deckPath(cardsOfNote(n.id)[0].deck) };
   const fields = Object.fromEntries(t.fields.map((f) => [f, t.cloze && f === t.fields[0] && !t.io ? `{{c${ord + 1}::(${f})}}` : `(${f})`]));
-  return { note: { fields, tags: [] }, deck: 'Default' };
+  return { note: { fields, tags: [] }, deck: tr('Default') };
 }
 
 function templatePage(id, ord) {
@@ -174,14 +176,14 @@ function templatePage(id, ord) {
   const changed = () => tp.front !== saved.templates[ord].front || tp.back !== saved.templates[ord].back
     || (t.css || '') !== (saved.css || '') || tp.name !== saved.templates[ord].name;
   const back = async () => {
-    if (changed() && !await ask({ title: 'Discard changes?', message: 'What you changed in this card isn’t saved.', ok: 'Discard', danger: true })) return;
+    if (changed() && !await ask({ title: tr('Discard changes?'), message: tr('What you changed in this card isn’t saved.'), ok: tr('Discard'), danger: true })) return;
     typePage(id);
   };
   leave = () => { if (!changed()) sheet.close(); else back(); };
 
   const code = h('textarea', {
     class: 'nt-code', rows: '9', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off',
-    'aria-label': 'Template', oninput: () => { if (part === 'css') t.css = code.value; else tp[part] = code.value; schedule(); },
+    'aria-label': tr('Template'), oninput: () => { if (part === 'css') t.css = code.value; else tp[part] = code.value; schedule(); },
   });
   const face = h('div', { class: 'rv-card nt-preview' });
   const sample = sampleNote(t, ord);
@@ -205,47 +207,47 @@ function templatePage(id, ord) {
     code.value = v === 'css' ? t.css || '' : tp[v] || '';
     code.setAttribute('aria-label', PARTS.find((p) => p[0] === v)[1]);
     hint.textContent = v === 'css'
-      ? 'Styling for this note type’s cards (.card is the whole card; .nightMode for dark). Web images, fonts and positions aren’t used.'
-      : `Fields: ${t.fields.map((f) => `{{${f}}}`).join(' ')}${v === 'back' ? ' · {{FrontSide}}' : ''}${t.cloze ? ' · {{cloze:Field}}' : ' · {{type:Field}}'}. Scripts don’t run.`;
+      ? tr('Styling for this note type’s cards (.card is the whole card; .nightMode for dark). Web images, fonts and positions aren’t used.')
+      : tr('Fields: {0}. Scripts don’t run.', `${t.fields.map((f) => `{{${f}}}`).join(' ')}${v === 'back' ? ' · {{FrontSide}}' : ''}${t.cloze ? ' · {{cloze:Field}}' : ' · {{type:Field}}'}`);
     paint();
   };
 
   const more = async (e) => {
     const v = await pick(e.currentTarget, [
-      ['rename', 'Rename card type'],
-      ...(t.cloze || t.templates.length < 2 ? [] : [['delete', 'Delete card type']]),
+      ['rename', tr('Rename card type')],
+      ...(t.cloze || t.templates.length < 2 ? [] : [['delete', tr('Delete card type')]]),
     ]);
     if (v === 'rename') {
-      const name = await askText({ title: 'Rename card type', value: tp.name, ok: 'Save' });
+      const name = await askText({ title: tr('Rename card type'), value: tp.name, ok: tr('Save') });
       if (name && name.trim()) { tp.name = name.trim(); titleEl.textContent = tp.name; }
     }
     if (v === 'delete') {
       const { cards, notes } = templateRemoval(saved, ord);
       const ok = await ask({
-        title: `Delete “${tp.name}”?`,
-        message: [`${count(cards.length, 'card')} and their history are deleted.`,
-          notes.length ? `${count(notes.length, 'note has', 'notes have')} no other card and ${notes.length === 1 ? 'is' : 'are'} deleted too.` : ''].filter(Boolean).join(' '),
-        ok: 'Delete', danger: true,
+        title: tr('Delete “{0}”?', tp.name),
+        message: [trn(cards.length, '1 card and its history are deleted.', '{0} cards and their history are deleted.'),
+          notes.length ? trn(notes.length, '1 note has no other card and is deleted too.', '{0} notes have no other card and are deleted too.') : ''].filter(Boolean).join(' '),
+        ok: tr('Delete'), danger: true,
       });
       if (ok) { removeTemplate(saved, ord); typePage(id); }
     }
   };
   const save = async () => {
     const adds = cardsToAdd(t);
-    if (adds > 0 && !await ask({ title: 'Save card type?', message: `Notes that now fill in its front get a card: ${count(adds, 'new card')}.`, ok: 'Save' })) return;
+    if (adds > 0 && !await ask({ title: tr('Save card type?'), message: trn(adds, 'Notes that now fill in its front get a card: 1 new card.', 'Notes that now fill in its front get a card: {0} new cards.'), ok: tr('Save') })) return;
     saveNoteType(t);
-    if (adds) snack(`Added ${count(adds, 'card')}`);
+    if (adds) snack(trn(adds, 'Added 1 card', 'Added {0} cards'));
     typePage(id);
   };
 
-  const titleEl = h('span', { class: 'sheet-title display' }, tp.name || `Card ${ord + 1}`);
+  const titleEl = h('span', { class: 'sheet-title display' }, shownName(tp.name) || tr('Card {0}', ord + 1));
   show(
     h('div', { class: 'sheet-head' },
-      backBtn(back, t.name), h('span', { class: 'spacer' }), titleEl, h('span', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'More', onclick: more }, icon(ICONS.more)),
-      h('button', { type: 'button', class: 'icon-btn ok', 'aria-label': 'Save', onclick: save }, icon(ICONS.check))),
+      backBtn(back, shownName(t.name)), h('span', { class: 'spacer' }), titleEl, h('span', { class: 'spacer' }),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('More'), onclick: more }, icon(ICONS.more)),
+      h('button', { type: 'button', class: 'icon-btn ok', 'aria-label': tr('Save'), onclick: save }, icon(ICONS.check))),
     tabs, code, hint,
-    h('p', { class: 'nt-preview-label' }, 'Preview'),
+    h('p', { class: 'nt-preview-label' }, tr('Preview')),
     face);
   setPart('front');
 }

@@ -2,6 +2,7 @@
 // backs the whole state up to the user's Supabase account and syncs it.
 import { parseKey, daysBetween, todayKey } from './util.js';
 import { snack } from './ui.js';
+import { tr, trn } from './i18n.js';
 
 const KEY = 'planner.v1';
 
@@ -24,12 +25,12 @@ const KEY = 'planner.v1';
 const DEFAULTS = { todos: [], events: [], categories: [], ddays: [], settings: { theme: 'auto', accent: 'mono' } };
 
 export const REPEATS = [
-  ['none', 'Never'],
-  ['daily', 'Daily'],
-  ['weekly', 'Weekly'],
-  ['biweekly', 'Every 2 weeks'],
-  ['monthly', 'Monthly'],
-  ['yearly', 'Yearly'],
+  ['none', tr('Never')],
+  ['daily', tr('Daily')],
+  ['weekly', tr('Weekly')],
+  ['biweekly', tr('Every 2 weeks')],
+  ['monthly', tr('Monthly')],
+  ['yearly', tr('Yearly')],
 ];
 
 export const state = load();
@@ -85,14 +86,14 @@ export function save({ touch = true, personal = false } = {}) {
     // The planner stays in memory (and syncs to the account if signed in).
     warnedFull = true;
     snack(localStorage.getItem('planner.auth')
-      ? 'Phone storage is full: changes go to your account but can’t be kept on this phone.'
-      : 'Phone storage is full: changes can’t be saved. Export a backup in Settings.');
+      ? tr('Phone storage is full: changes go to your account but can’t be kept on this phone.')
+      : tr('Phone storage is full: changes can’t be saved. Export a backup in Settings.'));
   }
   listeners.forEach((fn) => fn());
 }
 
 export function replaceAll(data, { touch = true } = {}) {
-  if (!data || !Array.isArray(data.todos) || !Array.isArray(data.events)) throw new Error('Not a Planner backup');
+  if (!data || !Array.isArray(data.todos) || !Array.isArray(data.events)) throw new Error(tr('Not a Planner backup'));
   state.todos = data.todos;
   state.events = data.events;
   state.categories = data.categories || [];
@@ -296,7 +297,7 @@ export function deleteCategory(id) {
 
 /* ---------- Tracking (count / time per occurrence) ---------- */
 
-export const TRACKS = [['none', 'Off'], ['count', 'Count'], ['time', 'Time'], ['distance', 'Distance']];
+export const TRACKS = [['none', tr('Off')], ['count', tr('Count')], ['time', tr('Time')], ['distance', tr('Distance')]];
 
 export const isTracked = (todo) => todo.track === 'count' || todo.track === 'time' || todo.track === 'distance';
 // Distance is stored in km; shown with up to 2 decimals ("5.2 km").

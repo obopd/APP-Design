@@ -5,7 +5,7 @@ Guidance for AI assistants working in this repository.
 ## What this is
 
 **Planner**: a personal calendar / to-do / schedule PWA for **iPhone** (Safari → Share → Add
-to Home Screen). The owner (film director, photographer, reader, college student) builds it
+to Home Screen) and **Android** (Chrome → Install app). The owner (film director, photographer, reader, college student) builds it
 **from their phone** through Claude Code, with no laptop. So:
 
 - No build step, no npm, no bundler: plain HTML/CSS/JS ES modules that run as-is.
@@ -28,6 +28,19 @@ to Home Screen). The owner (film director, photographer, reader, college student
   `snack` from `js/ui.js` (red button for deletes). Forms use `novalidate`.
 - **Opening any sheet or card must not focus a text field** (no keyboard until tapped).
 - **No haptics** (removed at the owner's request).
+- **Languages**: every text the app shows goes through `tr()` / `trn()` (`js/i18n.js`), written
+  in English; each language file (`js/lang/ko.js`, `ja`, `zh`, `es`, `fr`) gives its own
+  *natural* wording (not word for word; Korean in polite 해요체, Anki's own terms in study mode).
+  Keys are the English text with `{0}` `{1}` placeholders; a word with two meanings gets a
+  context after `|` (`'Due|study'`, `'Theme|appearance'`, `'Back|nav'`), never shown in
+  English. Built-in study names stay English in the data and are shown via `shownName()`.
+  Any new text needs all five translations (the `i18n` test fails otherwise). Dates / numbers
+  use `locale` (Intl), never hard-coded English. CJK headings use the system bold sans
+  (Fraunces has no CJK); Korean breaks between words (`keep-all`).
+- **Android**: the system Back closes the top sheet / menu, leaves a day, chat, deck or review,
+  then returns to the first tab (`js/platform.js`: `onBack`, `syncBack`, history entries, Android
+  only); long-press menus are blocked on the app; Settings offers "Install" when Chrome allows
+  (`beforeinstallprompt`). iPhone behaviour is unchanged.
 - **Computers** (mouse / trackpad): ← / → move by month / week, Esc returns to the month,
   Enter sends a chat message (Shift+Enter = new line; phones keep Enter = new line), Esc closes
   search in one press. The layout is still the phone one, centered.
@@ -293,7 +306,8 @@ Supabase project doesn't pause.
 
 ```
 index.html  styles.css  manifest.webmanifest  sw.js (offline cache, push, notification click)
-fonts/       Fraunces (self-hosted) + OFL      icons/  icon.svg + 180/192/512 PNGs
+fonts/       Fraunces (self-hosted) + OFL      icons/  icon.svg + 180/192/512 PNGs (512 also maskable),
+             icon-mono-512 (Android themed icon), badge-96 (Android status-bar notification icon)
 js/app.js    view state, render(), tabs, swipes, search/bell/notification navigation
 js/util.js   h() DOM helper, ICONS, date helpers (local 'YYYY-MM-DD'), fmt()
 js/store.js  state, save/storeItem, routines (occursOn, isDone), queries, folders, cur()/useLists
@@ -309,6 +323,8 @@ js/film.js  js/filmui.js  js/write.js  js/organize.js  js/preview.js
 js/srs.js  js/cardtext.js  js/study.js  js/studysearch.js  js/studyui.js  js/studybrowse.js
 js/studystats.js  js/anki.js  js/zstd.js  js/studymedia.js  js/tex.js  js/studytypes.js
 js/occlusion.js   (study mode)
+js/i18n.js   tr / trn / locale, language choice (planner.lang)   js/lang/  ko ja zh es fr wording
+js/platform.js  Android Back button, install prompt, isAndroid / isIOS
 supabase/    setup → social → chat → film → push → maintenance → study (.sql, run in this order;
              all safe to re-run) + functions/push/index.ts
 tests/       test suite (see below)          docs/  screenshots, logo images
@@ -322,7 +338,7 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
 `planner.auth`, `planner.social`, `planner.friendsopen`, `planner.chat`, `planner.expand`,
 `planner.film`, `planner.filmdata`, `planner.filmsection`, `planner.orgsection`,
 `planner.previewsection`, `planner.previewurls`, `planner.syncbase`, `planner.push`,
-`planner.study`, `planner.studytype`, `planner.studydeck`, IndexedDB `planner-study`,
+`planner.study`, `planner.studytype`, `planner.studydeck`, `planner.lang`, IndexedDB `planner-study`,
 `planner_data`, `study_items`, `study_reviews`, `planner-vN`.
 
 ```js
@@ -356,7 +372,7 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
 
 - Vanilla ES modules, 2-space indent, single quotes, semicolons. Comments only for the why.
 - DOM via `h(tag, props, ...children)`; user text only as text nodes; `innerHTML` only for
-  the static `ICONS` SVGs.
+  the static `ICONS` SVGs. App text only through `tr()` / `trn()` (see Languages).
 - No dependencies or CDN scripts (offline use). npm is reachable for fetching font files;
   GitHub raw downloads are not.
 - Colors only through CSS variables (`--bg --fg --muted --line --soft --accent --on-accent`);
@@ -385,14 +401,17 @@ types + styling, image occlusion drawn and imported, media cleanup), `desktop` (
 Chrome: mouse, keyboard, window sizes), `storage`, `resilience` (offline, 2 minutes open: errors + memory,
 sign-out cleanup), `motion`, `preview`, `shoot`,
 `app-features` (push sign-up, instant chat, search, backups, clean-up, ping) and
-`push-function` (the Edge Function in Node, decrypting real Web Push). Write tests with
+`push-function` (the Edge Function in Node, decrypting real Web Push), `i18n` (every text
+translated in every language, phone language picked up, Settings → Language, French plurals,
+Android Back / install, no history on iPhone). Write tests with
 `helpers.js` (`phone`, `inApp`, `sql`, `check`, `filmProject`). **Add a test with each
 feature and run the suite before pushing.** Also look at screenshots of UI changes
 (iPhone 13, light and dark). `node tests/audit.js` (after `start.sh`) walks every screen
 in light and dark: page / console errors, content wider than the screen, small tap targets,
 screenshots in `tests/out/audit/`. `PW_DEVICE` (e.g. 'iPhone SE', 'iPhone SE (3rd gen)'),
-`PW_TZ` (e.g. Asia/Seoul) and `PW_LOCALE` (e.g. ko-KR) rerun any test or the audit as
-another phone; small screens have their own CSS block (≤400px / ≤340px). Never create real accounts in the owner's Supabase project;
+`PW_TZ` (e.g. Asia/Seoul) and `PW_LOCALE` (e.g. ko-KR: the app then runs in Korean; tests find
+buttons with `T('Save')` from helpers.js) rerun any test or the audit as another phone or language
+(the audit then also lists visible words still in English; 'Pixel 7' = Android); small screens have their own CSS block (≤400px / ≤340px). Never create real accounts in the owner's Supabase project;
 anon-key requests are safe checks.
 
 ## Deployment
@@ -407,7 +426,7 @@ private key or the push secret.
 The service worker installs with `cache: 'reload'`, fetches with `cache: 'no-cache'` and
 reloads once on `controllerchange`, so the owner only closes and reopens the app once.
 **When you change any file the app loads, bump `CACHE` in `sw.js`** (currently
-`planner-v113`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
+`planner-v114`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
 
 ## Git
 

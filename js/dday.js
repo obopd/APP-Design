@@ -2,6 +2,7 @@
 import { h, icon, ICONS, parseKey, todayKey } from './util.js';
 import { state, save, uid, ddayTarget, ddayDiff } from './store.js';
 import { ask } from './ui.js';
+import { tr, trn, locale } from './i18n.js';
 
 const dialog = document.getElementById('dday-sheet');
 
@@ -45,7 +46,7 @@ export function renderTodayDdays(root, onOpen) {
   h('span', { class: 'tdd-title display' }, d.title),
   nthOf(d, today) ? h('span', { class: 'tdd-sub' }, nthOf(d, today)) : null));
   const track = h('div', { class: 'tdd-track' }, items);
-  const viewport = h('div', { class: 'tdd-viewport', 'aria-label': 'Today’s D-Days' }, track);
+  const viewport = h('div', { class: 'tdd-viewport', 'aria-label': tr('Today’s D-Days') }, track);
 
   let offset = 0;
   const setOffset = (x, animate) => {
@@ -103,7 +104,7 @@ function row(d) {
   const diff = ddayDiff(d);
   const date = parseKey(target);
   const nth = nthOf(d, target);
-  const when = date.toLocaleDateString(undefined, {
+  const when = date.toLocaleDateString(locale, {
     month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
   });
   return h('li', {},
@@ -123,22 +124,22 @@ export function renderDdays(root) {
   root.replaceChildren(h('div', { class: 'settings dday' },
     h('div', { class: 'page-head' },
       h('h1', { class: 'display' }, 'D-Day'),
-      h('button', { class: 'icon-btn page-add', 'aria-label': 'Add D-Day', onclick: () => openDdaySheet() }, icon(ICONS.plus))),
+      h('button', { class: 'icon-btn page-add', 'aria-label': tr('Add D-Day'), onclick: () => openDdaySheet() }, icon(ICONS.plus))),
     upcoming.length ? h('ul', { class: 'dday-list' }, upcoming.map((x) => row(x.d))) : null,
     since.length ? h('div', {},
-      h('h3', { class: 'section-label' }, 'Since'),
+      h('h3', { class: 'section-label' }, tr('Since')),
       h('ul', { class: 'dday-list' }, since.map((x) => row(x.d)))) : null,
-    state.ddays.length ? null : h('p', { class: 'set-note dday-empty' }, 'Tap + to add a birthday, graduation…'),
+    state.ddays.length ? null : h('p', { class: 'set-note dday-empty' }, tr('Tap + to add a birthday, graduation…')),
   ));
 }
 
 /** openDdaySheet(dday?) — create a new D-Day, or edit/delete an existing one. */
 export function openDdaySheet(dday = null) {
   const title = h('input', {
-    type: 'text', maxlength: '60', value: dday ? dday.title : '', placeholder: 'e.g. Mom’s birthday',
-    autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Title',
+    type: 'text', maxlength: '60', value: dday ? dday.title : '', placeholder: tr('e.g. Mom’s birthday'),
+    autocomplete: 'off', enterkeyhint: 'done', 'aria-label': tr('Title'),
   });
-  const date = h('input', { type: 'date', value: dday ? dday.date : todayKey(), required: true, 'aria-label': 'Date' });
+  const date = h('input', { type: 'date', value: dday ? dday.date : todayKey(), required: true, 'aria-label': tr('Date') });
   const yearly = h('input', { type: 'checkbox', class: 'switch', checked: dday ? !!dday.yearly : false });
   const close = () => dialog.close();
 
@@ -154,7 +155,7 @@ export function openDdaySheet(dday = null) {
   };
 
   const remove = async () => {
-    if (!await ask({ title: `Delete “${dday.title}”?`, ok: 'Delete', danger: true })) return;
+    if (!await ask({ title: tr('Delete “{0}”?', dday.title), ok: tr('Delete'), danger: true })) return;
     state.ddays = state.ddays.filter((x) => x !== dday);
     save({ personal: true });
     close();
@@ -163,16 +164,16 @@ export function openDdaySheet(dday = null) {
   dialog.replaceChildren(h('form', { novalidate: true, onsubmit: submit },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Cancel', onclick: close }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Cancel'), onclick: close }, icon(ICONS.close)),
       h('span', { class: 'spacer' }),
-      dday ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete', onclick: remove }, icon(ICONS.trash)) : null,
+      dday ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Delete'), onclick: remove }, icon(ICONS.trash)) : null,
       h('span', { class: 'spacer' }),
-      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': 'Save' }, icon(ICONS.check))),
+      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
     h('div', { class: 'title-row' }, title),
     h('div', { class: 'fields' },
-      h('label', { class: 'field' }, h('span', {}, 'Date'), date),
-      h('label', { class: 'field' }, h('span', {}, 'Every year'), yearly)),
-    h('p', { class: 'set-note dday-hint' }, 'For birthdays, use the birth date with “Every year” on.'),
+      h('label', { class: 'field' }, h('span', {}, tr('Date')), date),
+      h('label', { class: 'field' }, h('span', {}, tr('Every year')), yearly)),
+    h('p', { class: 'set-note dday-hint' }, tr('For birthdays, use the birth date with “Every year” on.')),
   ));
   dialog.showModal();
 }

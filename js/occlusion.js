@@ -6,6 +6,7 @@
 // one asked is covered. Shapes are drawn as plain boxes over the picture (no canvas, no script).
 import { h, icon, ICONS } from './util.js';
 import { pickImage, fillMedia } from './studymedia.js';
+import { tr, trn } from './i18n.js';
 
 const SHAPE_RE = /\{\{c(\d+)::image-occlusion:([a-z]+)((?::[^:}]*?=[^:}]*)*)\s*(?:::[^}]*)?\}\}/gi;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -113,16 +114,16 @@ export function occlusionEditor({ image = null, text = '' } = {}) {
   let nextN = startN + 1;
 
   const stage = h('div', { class: 'io-stage' });
-  const del = h('button', { type: 'button', class: 'fmt-btn io-del', 'aria-label': 'Delete box', disabled: true, onclick: () => {
+  const del = h('button', { type: 'button', class: 'fmt-btn io-del', 'aria-label': tr('Delete box'), disabled: true, onclick: () => {
     if (!picked) return;
     shapes = shapes.filter((s) => s !== picked);
     picked = null;
     paint();
   } }, icon(ICONS.trash));
   const modeBtn = (v, label) => h('button', { type: 'button', role: 'radio', 'data-v': v, onclick: () => { hideAll = v === 'all'; paintMode(); } }, label);
-  const mode = h('div', { class: 'segmented io-mode', role: 'radiogroup', 'aria-label': 'Hide' }, modeBtn('all', 'Hide all'), modeBtn('one', 'Hide one'));
+  const mode = h('div', { class: 'segmented io-mode', role: 'radiogroup', 'aria-label': tr('Hide') }, modeBtn('all', tr('Hide all')), modeBtn('one', tr('Hide one')));
   const paintMode = () => mode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.v === 'all') === hideAll)));
-  const choose = h('button', { type: 'button', class: 'pill io-pick', 'aria-label': 'Choose picture', onclick: async () => {
+  const choose = h('button', { type: 'button', class: 'pill io-pick', 'aria-label': tr('Choose picture'), onclick: async () => {
     const got = await pickImage();
     if (!got) return;
     name = got;
@@ -130,14 +131,14 @@ export function occlusionEditor({ image = null, text = '' } = {}) {
     picked = null;
     nextN = 1;
     paint();
-  } }, icon(ICONS.image), h('span', {}, 'Picture'));
+  } }, icon(ICONS.image), h('span', {}, tr('Picture')));
   const help = h('p', { class: 'set-note io-help' });
 
   let img = null;
   const paint = () => {
     del.disabled = !picked;
-    help.textContent = !name ? 'Choose a picture, then drag over each part to hide.'
-      : shapes.length ? `${shapes.length} box${shapes.length === 1 ? '' : 'es'} · tap one to pick it` : 'Drag over a part of the picture to hide it.';
+    help.textContent = !name ? tr('Choose a picture, then drag over each part to hide.')
+      : shapes.length ? trn(shapes.length, '1 box · tap it to pick it', '{0} boxes · tap one to pick it') : tr('Drag over a part of the picture to hide it.');
     if (!name) { stage.replaceChildren(); stage.hidden = true; img = null; return; }
     stage.hidden = false;
     if (!img || img.dataset.media !== name) {

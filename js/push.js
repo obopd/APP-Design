@@ -10,6 +10,7 @@ import { api, currentUser, isConfigured, onCloudChange } from './cloud.js';
 import { state, onChange, occursOn } from './store.js';
 import { addDays, dateKey, formatTime } from './util.js';
 import { alertTime } from './reminders.js';
+import { tr, trn } from './i18n.js';
 
 const KEY = 'planner.push'; // { endpoint, uid, sig } for this device
 let status = 'idle'; // idle | on | missing | error
@@ -93,8 +94,8 @@ function upcoming() {
       if (!e.alert || e.alert === 'none' || !occursOn(e, key)) continue;
       const at = alertTime(e, key);
       if (at.getTime() < now + 30_000 || at.getTime() > now + AHEAD_DAYS * 86400_000) continue;
-      const when = e.allDay ? (dateKey(at) === key ? 'Today' : 'Tomorrow') : formatTime(e.start);
-      out.push({ fire_at: at.toISOString(), title: e.title || 'Event', body: `${when}${e.notes ? ` · ${e.notes}` : ''}`.slice(0, 200), tag: `${e.id}@${key}` });
+      const when = e.allDay ? (dateKey(at) === key ? tr('Today') : tr('Tomorrow')) : formatTime(e.start);
+      out.push({ fire_at: at.toISOString(), title: e.title || tr('Event'), body: `${when}${e.notes ? ` · ${e.notes}` : ''}`.slice(0, 200), tag: `${e.id}@${key}` });
     }
   }
   return out.sort((a, b) => a.fire_at.localeCompare(b.fire_at)).slice(0, 200);

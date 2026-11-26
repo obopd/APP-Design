@@ -6,6 +6,7 @@ import { state, cur, inFilm, occursOn, todoDate, rollsOver } from './store.js';
 import { openLayer } from './ui.js';
 import { chatList, messagesOf } from './chat.js';
 import { docOf, currentProject } from './film.js';
+import { tr, trn } from './i18n.js';
 
 const LIMIT = 30; // per group
 const norm = (s) => String(s || '').toLocaleLowerCase();
@@ -50,13 +51,13 @@ function find(qRaw) {
     const k = dayFor(t, true);
     return { title: t.title, sub: [k ? day().format(parseKey(k)) : '', t.repeat && t.repeat !== 'none' ? '↻' : '', t.notes && !has(t.title) ? snippet(t.notes, q) : ''].filter(Boolean).join(' · '), go: { date: k }, done: !t.repeat || t.repeat === 'none' ? !!t.done : false };
   });
-  if (todos.length) groups.push(['To-do', todos]);
+  if (todos.length) groups.push([tr('To-do'), todos]);
 
   const events = lists.events.filter((e) => has(e.title, e.notes)).slice(0, LIMIT).map((e) => {
     const k = dayFor(e, false);
     return { title: e.title, sub: [k ? day().format(parseKey(k)) : '', e.allDay ? '' : e.start, e.repeat && e.repeat !== 'none' ? '↻' : ''].filter(Boolean).join(' · '), go: { date: k } };
   });
-  if (events.length) groups.push(['Schedule', events]);
+  if (events.length) groups.push([tr('Schedule'), events]);
 
   if (!inFilm()) {
     const dd = (state.ddays || []).filter((d) => has(d.title)).slice(0, LIMIT)
@@ -66,28 +67,28 @@ function find(qRaw) {
 
   const msgs = [];
   for (const { chat, title } of chatList()) {
-    if (has(title)) msgs.push({ title, sub: 'Chat', go: { chat: chat.id } });
+    if (has(title)) msgs.push({ title, sub: tr('Chat'), go: { chat: chat.id } });
     for (const m of [...messagesOf(chat.id)].reverse()) {
       if (msgs.length >= LIMIT) break;
       if (m.body && has(m.body)) msgs.push({ title, sub: snippet(m.body, q), go: { chat: chat.id } });
     }
   }
-  if (msgs.length) groups.push(['Chat', msgs.slice(0, LIMIT)]);
+  if (msgs.length) groups.push([tr('Chat'), msgs.slice(0, LIMIT)]);
 
   if (inFilm() && currentProject()) {
     const w = [];
     // Characters are stored inside the Theme ("story") document.
     const story = docOf('story')?.body || {};
     const { characters = [], ...theme } = story;
-    const parts = [['story', 'Theme', theme], ['characters', 'Characters', characters],
-      ['plot', 'Plot', docOf('plot')?.body || {}], ['script', 'Script', docOf('script')?.body || {}]];
+    const parts = [['story', tr('Theme'), theme], ['characters', tr('Characters'), characters],
+      ['plot', tr('Plot'), docOf('plot')?.body || {}], ['script', tr('Script'), docOf('script')?.body || {}]];
     for (const [sec, label, body] of parts) {
       for (const t of texts(body)) {
         if (w.length >= LIMIT) break;
         if (has(t)) w.push({ title: label, sub: snippet(t, q), go: { write: sec } });
       }
     }
-    if (w.length) groups.push(['Writing', w]);
+    if (w.length) groups.push([tr('Writing'), w]);
   }
   return groups;
 }
@@ -97,7 +98,7 @@ export function openSearch(go) {
   let layer;
   const results = h('div', { class: 'search-results' });
   const input = h('input', {
-    type: 'search', class: 'search-input', placeholder: 'Search', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search',
+    type: 'search', class: 'search-input', placeholder: tr('Search'), autocomplete: 'off', enterkeyhint: 'search', 'aria-label': tr('Search'),
     oninput: () => draw(),
     // Esc closes the card in one press (a search field's own Esc would only clear the text).
     onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } },
@@ -106,17 +107,17 @@ export function openSearch(go) {
   function draw() {
     const groups = find(input.value);
     if (!input.value.trim()) { results.replaceChildren(); return; }
-    if (!groups.length) { results.replaceChildren(h('p', { class: 'set-note search-empty' }, 'Nothing found.')); return; }
+    if (!groups.length) { results.replaceChildren(h('p', { class: 'set-note search-empty' }, tr('Nothing found.'))); return; }
     results.replaceChildren(...groups.map(([label, rows]) => h('section', { class: 'search-group' },
       h('h3', { class: 'search-h' }, label),
       rows.map((r) => h('button', { type: 'button', class: `search-row${r.done ? ' done' : ''}`, onclick: () => { close(); go(r.go); } },
-        h('b', {}, r.title || 'Untitled'), r.sub ? h('small', {}, r.sub) : null)))));
+        h('b', {}, r.title || tr('Untitled')), r.sub ? h('small', {}, r.sub) : null)))));
   }
   layer = openLayer('search-layer', h('div', { class: 'search-card' },
     h('div', { class: 'search-bar' },
       icon(ICONS.search),
       input,
       // autofocus here keeps the keyboard down until the field is tapped (app rule).
-      h('button', { type: 'button', class: 'link-btn search-cancel', autofocus: true, onclick: close }, 'Cancel')),
+      h('button', { type: 'button', class: 'link-btn search-cancel', autofocus: true, onclick: close }, tr('Cancel'))),
     results), { onBackdrop: close });
 }

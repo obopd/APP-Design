@@ -5,16 +5,17 @@ import { openFolderSheet } from './folders.js';
 import { ask, selectButton, pickMany } from './ui.js';
 import { postponeTomorrow, postponePick } from './postpone.js';
 import { shareField } from './people.js';
+import { tr, trn } from './i18n.js';
 
 const dialog = document.getElementById('editor');
 
 const ALERTS = [
-  ['none', 'None'],
-  ['0', 'On time'],
-  ['10', '10 min'],
-  ['30', '30 min'],
-  ['60', '1 hour'],
-  ['1440', '1 day'],
+  ['none', tr('None')],
+  ['0', tr('On time')],
+  ['10', tr('10 min')],
+  ['30', tr('30 min')],
+  ['60', tr('1 hour')],
+  ['1440', tr('1 day')],
 ];
 
 function segmented(options, value, onPick) {
@@ -45,22 +46,22 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
     repeat: presetRepeat, until: '', alert: 'none', category: presetCategory,
   };
 
-  const title = h('input', { type: 'text', placeholder: 'Title', maxlength: '80', value: draft.title, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Title' });
+  const title = h('input', { type: 'text', placeholder: tr('Title'), maxlength: '80', value: draft.title, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': tr('Title') });
   let important = !!draft.important;
   const star = h('button', {
-    type: 'button', class: 'icon-btn star-btn', 'aria-label': 'Important', 'aria-pressed': String(important),
+    type: 'button', class: 'icon-btn star-btn', 'aria-label': tr('Important'), 'aria-pressed': String(important),
     onclick: () => { important = !important; star.setAttribute('aria-pressed', String(important)); star.textContent = important ? '★' : '☆'; },
   }, important ? '★' : '☆');
 
-  const notes = h('textarea', { class: 'notes', placeholder: 'Notes', rows: '2', 'aria-label': 'Notes' });
+  const notes = h('textarea', { class: 'notes', placeholder: tr('Notes'), rows: '2', 'aria-label': tr('Notes') });
   notes.value = draft.notes || '';
   const dateIn = h('input', { type: 'date', value: draft.date, required: true });
   const allDay = h('input', { type: 'checkbox', class: 'switch', checked: draft.allDay });
-  const start = h('input', { type: 'time', value: draft.start || '09:00', 'aria-label': 'Start' });
-  const end = h('input', { type: 'time', value: draft.end || '10:00', 'aria-label': 'End' });
+  const start = h('input', { type: 'time', value: draft.start || '09:00', 'aria-label': tr('Start') });
+  const end = h('input', { type: 'time', value: draft.end || '10:00', 'aria-label': tr('End') });
   const repeat = select(REPEATS, draft.repeat || 'none');
-  const until = h('input', { type: 'date', value: draft.until || '', 'aria-label': 'Until' });
-  const due = h('input', { type: 'date', value: draft.due || '', 'aria-label': 'Due date' });
+  const until = h('input', { type: 'date', value: draft.until || '', 'aria-label': tr('Until') });
+  const due = h('input', { type: 'date', value: draft.due || '', 'aria-label': tr('Due date') });
   const alert = select(ALERTS, draft.alert || 'none');
   const track = select(TRACKS, draft.track || 'none');
 
@@ -68,9 +69,9 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   const category = selectButton([], '');
   const fillCategories = (selected) => {
     category.setOptions([
-      ['', 'None'],
+      ['', tr('None')],
       ...categoryTree().map(({ cat, depth }) => [cat.id, `${'\u2002'.repeat(depth * 2)}${cat.name}`]),
-      ['__new', 'New…'],
+      ['__new', tr('New…')],
     ], selected || '');
   };
   fillCategories(draft.category);
@@ -84,13 +85,13 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   });
 
   const share = shareField(draft.sharedWith || []);
-  const timeRow = field('Time', h('span', { class: 'times' }, start, '–', end));
-  const untilRow = field('Until', until);
-  const dueRow = field('Due', due);
+  const timeRow = field(tr('Time'), h('span', { class: 'times' }, start, '–', end));
+  const untilRow = field(tr('Until'), until);
+  const dueRow = field(tr('Due'), due);
   // Tie: alternatives — doing any one of the tied to-dos covers the others that day.
   let tiePick = item ? tiedTo(item) : [];
-  const tieLabel = () => (tiePick.length ? tiePick.map((x) => x.title).join(', ') : 'None');
-  const tieBtn = h('button', { type: 'button', class: 'select-btn tie-btn', 'aria-label': 'Tie with other to-dos' }, tieLabel());
+  const tieLabel = () => (tiePick.length ? tiePick.map((x) => x.title).join(', ') : tr('None'));
+  const tieBtn = h('button', { type: 'button', class: 'select-btn tie-btn', 'aria-label': tr('Tie with other to-dos') }, tieLabel());
   tieBtn.addEventListener('click', async (e) => {
     e.preventDefault();
     const routine = repeat.value !== 'none';
@@ -98,14 +99,14 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
       && (routine ? todosOn(dateIn.value || draft.date).includes(x) : !x.done));
     const names = Object.fromEntries(cur().categories.map((c) => [c.id, c.name]));
     const chosen = await pickMany(pool.map((x) => [x.id, x.title, names[x.category] || '']), tiePick.map((x) => x.id), {
-      title: 'Do one of these', message: 'Doing any one of them counts for all.', empty: routine ? 'No other routines yet.' : 'No other to-dos yet.',
+      title: tr('Do one of these'), message: tr('Doing any one of them counts for all.'), empty: routine ? tr('No other routines yet.') : tr('No other to-dos yet.'),
     });
     if (!chosen) return;
     tiePick = pool.filter((x) => chosen.includes(x.id));
     tieBtn.textContent = tieLabel();
   });
-  const todoRows = [field('Folder', category), field('Track', track), h('div', { class: 'field' }, h('span', {}, 'Or'), tieBtn)];
-  const eventRows = [field('All-day', allDay), timeRow, field('Alert', alert)];
+  const todoRows = [field(tr('Folder'), category), field(tr('Track'), track), h('div', { class: 'field' }, h('span', {}, tr('Or')), tieBtn)];
+  const eventRows = [field(tr('All-day'), allDay), timeRow, field(tr('Alert'), alert)];
 
   const sync = () => {
     todoRows.forEach((r) => { r.hidden = type !== 'todo'; });
@@ -159,9 +160,9 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   const remove = async () => {
     const routine = item.repeat && item.repeat !== 'none';
     if (!await ask({
-      title: `Delete “${item.title}”?`,
-      message: routine ? 'This removes the routine from every day it repeats.' : '',
-      ok: 'Delete', danger: true,
+      title: tr('Delete “{0}”?', item.title),
+      message: routine ? tr('This removes the routine from every day it repeats.') : '',
+      ok: tr('Delete'), danger: true,
     })) return;
     const list = kind === 'todo' ? 'todos' : 'events';
     cur()[list] = cur()[list].filter((x) => x !== item);
@@ -173,23 +174,23 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   // <label>, so tapping the word doesn't trigger the first button).
   const fromKey = occurrence || draft.date;
   const postponeRow = !isNew && kind === 'todo' ? h('div', { class: 'field postpone-row' },
-    h('span', {}, 'Postpone'),
+    h('span', {}, tr('Postpone')),
     h('span', { class: 'postpone-pills' },
-      h('button', { type: 'button', class: 'pill', onclick: () => { close(); postponeTomorrow(item, fromKey); } }, 'Tomorrow'),
-      h('button', { type: 'button', class: 'pill', onclick: () => { close(); postponePick(item, fromKey); } }, 'Pick date'))) : null;
+      h('button', { type: 'button', class: 'pill', onclick: () => { close(); postponeTomorrow(item, fromKey); } }, tr('Tomorrow')),
+      h('button', { type: 'button', class: 'pill', onclick: () => { close(); postponePick(item, fromKey); } }, tr('Pick date')))) : null;
 
   const form = h('form', { novalidate: true, onsubmit: submit },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Cancel', onclick: close }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Cancel'), onclick: close }, icon(ICONS.close)),
       h('span', { class: 'spacer' }),
       isNew
-        ? segmented([['todo', 'To-do'], ['event', 'Event']], type, (v) => { type = v; sync(); })
-        : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete', onclick: remove }, icon(ICONS.trash)),
+        ? segmented([['todo', tr('To-do')], ['event', tr('Event')]], type, (v) => { type = v; sync(); })
+        : h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Delete'), onclick: remove }, icon(ICONS.trash)),
       h('span', { class: 'spacer' }),
-      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': 'Save' }, icon(ICONS.check))),
+      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
     h('div', { class: 'title-row' }, title, star),
-    h('div', { class: 'fields' }, field('Date', dateIn), ...todoRows, ...eventRows, field('Repeat', repeat), untilRow, dueRow, share?.el),
+    h('div', { class: 'fields' }, field(tr('Date'), dateIn), ...todoRows, ...eventRows, field(tr('Repeat'), repeat), untilRow, dueRow, share?.el),
     postponeRow,
     notes,
   );

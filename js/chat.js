@@ -4,6 +4,7 @@
 // are downloaded, so checking often stays cheap.
 import { api, currentUser, isConfigured, onCloudChange } from './cloud.js';
 import { loadProfiles, displayName, handleOf as idOf } from './social.js';
+import { tr, trn } from './i18n.js';
 
 const KEY = 'planner.chat';
 const KEEP = 200; // messages kept per chat on the phone (older ones load on request)
@@ -36,7 +37,7 @@ export const chatStatus = () => status;
 const me = () => currentUser()?.id;
 export const myId = me;
 export const handleOf = idOf;
-export const nameOf = (id) => displayName(id, 'Someone'); // nickname, else @ID
+export const nameOf = (id) => displayName(id, tr('Someone')); // nickname, else @ID
 
 const rest = (path, opts = {}) => api(`/rest/v1/${path}`, { auth: true, ...opts });
 const isMissing = (e) => e.status === 404 || e.code === 'PGRST205' || e.code === '42P01';
@@ -49,9 +50,9 @@ export const messagesOf = (id) => data.msgs[id] || [];
 
 export function chatTitle(chat) {
   if (!chat) return '';
-  if (chat.kind === 'group') return chat.name || 'Group';
+  if (chat.kind === 'group') return chat.name || tr('Group');
   const other = membersOf(chat.id).find((u) => u !== me());
-  return other ? nameOf(other) : 'Just you';
+  return other ? nameOf(other) : tr('Just you');
 }
 
 export function unreadIn(id) {
@@ -224,7 +225,7 @@ export async function openDirect(friendId) {
   return createChat('direct', null, [friendId]);
 }
 
-export const createGroup = (name, friendIds) => createChat('group', name.trim().slice(0, 60) || 'Group', friendIds);
+export const createGroup = (name, friendIds) => createChat('group', name.trim().slice(0, 60) || tr('Group'), friendIds);
 
 export async function renameGroup(chatId, name) {
   const clean = name.trim().slice(0, 60);

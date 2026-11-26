@@ -10,6 +10,8 @@ import { acceptedFriends, myHandle } from './social.js';
 import { pickFriends, chooseHandle, askAddFriend } from './people.js';
 import { filmOn, currentProject } from './film.js';
 import { onLiveMessage, liveConnected } from './live.js';
+import { tr, trn } from './i18n.js';
+import { syncBack } from './platform.js';
 
 let openId = null;  // the open conversation, or null for the list
 let conv = null;    // { id, root, list, input } of the conversation on screen
@@ -58,7 +60,7 @@ function whenLabel(iso) {
 }
 const dayLabel = (iso) => {
   const d = new Date(iso);
-  return dateKey(d) === todayKey() ? 'Today' : fmt({ weekday: 'short', month: 'short', day: 'numeric' }).format(d);
+  return dateKey(d) === todayKey() ? tr('Today') : fmt({ weekday: 'short', month: 'short', day: 'numeric' }).format(d);
 };
 
 function avatar(chat, title) {
@@ -69,18 +71,18 @@ function avatar(chat, title) {
 /* ---------- List ---------- */
 
 function emptyState() {
-  if (chatStatus() === 'missing') return h('p', { class: 'set-note chat-empty' }, 'Chat isn’t set up yet.');
+  if (chatStatus() === 'missing') return h('p', { class: 'set-note chat-empty' }, tr('Chat isn’t set up yet.'));
   if (!myHandle()) {
     return h('div', { class: 'chat-empty' },
-      h('p', { class: 'set-note' }, 'Choose an ID so friends can find you.'),
-      h('button', { class: 'pill', onclick: chooseHandle }, 'Choose ID'));
+      h('p', { class: 'set-note' }, tr('Choose an ID so friends can find you.')),
+      h('button', { class: 'pill', onclick: chooseHandle }, tr('Choose ID')));
   }
   if (!acceptedFriends().length) {
     return h('div', { class: 'chat-empty' },
-      h('p', { class: 'set-note' }, 'Add a friend to start chatting.'),
-      h('button', { class: 'pill', onclick: askAddFriend }, 'Add friend'));
+      h('p', { class: 'set-note' }, tr('Add a friend to start chatting.')),
+      h('button', { class: 'pill', onclick: askAddFriend }, tr('Add friend')));
   }
-  return h('p', { class: 'set-note chat-empty' }, 'Tap + to start a chat.');
+  return h('p', { class: 'set-note chat-empty' }, tr('Tap + to start a chat.'));
 }
 
 function listView(root) {
@@ -93,14 +95,14 @@ function listPage() {
   const items = chatList();
   return h('div', { class: 'settings chat-page' },
     h('div', { class: 'page-head' },
-      h('h1', { class: 'display' }, 'Chat'),
-      chatStatus() === 'missing' ? null : h('button', { class: 'icon-btn page-add', 'aria-label': 'New chat', onclick: newChat }, icon(ICONS.plus))),
+      h('h1', { class: 'display' }, tr('Chat')),
+      chatStatus() === 'missing' ? null : h('button', { class: 'icon-btn page-add', 'aria-label': tr('New chat'), onclick: newChat }, icon(ICONS.plus))),
     items.length ? h('ul', { class: 'chat-list' }, items.map(({ chat, title, last, unread }) => h('li', {},
       h('button', { class: 'chat-row', onclick: () => openChat(chat.id) },
         avatar(chat, title),
         h('span', { class: 'chat-main' },
           h('span', { class: 'chat-name' }, title, chat.kind === 'group' ? h('span', { class: 'chat-size' }, String(membersOf(chat.id).length)) : null),
-          h('span', { class: 'chat-preview' }, last ? `${chat.kind === 'group' && last.sender !== myId() ? `${nameOf(last.sender)}: ` : ''}${last.body}` : 'No messages yet')),
+          h('span', { class: 'chat-preview' }, last ? `${chat.kind === 'group' && last.sender !== myId() ? `${nameOf(last.sender)}: ` : ''}${last.body}` : tr('No messages yet'))),
         h('span', { class: 'chat-meta' },
           last ? h('span', { class: 'chat-time' }, whenLabel(last.created_at)) : null,
           unread ? h('span', { class: 'chat-unread' }, unread > 99 ? '99+' : String(unread)) : null))))) : emptyState());
@@ -112,23 +114,23 @@ function newChat() {
   const friends = acceptedFriends();
   if (!friends.length) { askAddFriend(); return; }
   let layer;
-  const go = async (fn) => { layer.close(); try { await fn(); } catch (e) { tell('Couldn’t start the chat', e.message); } };
+  const go = async (fn) => { layer.close(); try { await fn(); } catch (e) { tell(tr('Couldn’t start the chat'), e.message); } };
   layer = openLayer('ask', h('div', { class: 'ask-card' },
-    h('p', { class: 'ask-title display' }, 'New chat'),
+    h('p', { class: 'ask-title display' }, tr('New chat')),
     h('div', { class: 'friend-pick' },
       h('button', { type: 'button', class: 'menu-item new-group', onclick: () => go(startGroup) },
-        h('span', { class: 'menu-check' }, icon(ICONS.people)), h('span', {}, 'New group')),
+        h('span', { class: 'menu-check' }, icon(ICONS.people)), h('span', {}, tr('New group'))),
       friends.map((f) => h('button', { type: 'button', class: 'menu-item', onclick: () => go(async () => openChat(await openDirect(f.id))) },
         h('span', { class: 'menu-check' }), h('span', { class: 'pick-name' }, f.name, f.name !== `@${f.handle}` ? h('small', {}, `@${f.handle}`) : null)))),
     h('div', { class: 'ask-actions' },
-      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => layer.close() }, 'Cancel'))),
+      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => layer.close() }, tr('Cancel')))),
   { onBackdrop: () => layer.close() });
 }
 
 async function startGroup() {
-  const ids = await pickFriends([], { title: 'New group', message: 'Choose who’s in it.', ok: 'Next' });
+  const ids = await pickFriends([], { title: tr('New group'), message: tr('Choose who’s in it.'), ok: tr('Next') });
   if (!ids || !ids.length) return;
-  const name = await askText({ title: 'Group name', placeholder: 'e.g. Film crew', ok: 'Create' });
+  const name = await askText({ title: tr('Group name'), placeholder: tr('e.g. Film crew'), ok: tr('Create') });
   if (name === null) return;
   openChat(await createGroup(name, ids));
 }
@@ -233,8 +235,8 @@ function bubbles(id) {
     out.push(h('li', { class: `msg${mine ? ' mine' : ''}${m.pending ? ' pending' : ''}${m.failed ? ' failed' : ''}` },
       group && !mine && firstOfRun ? h('span', { class: 'msg-from' }, nameOf(m.sender)) : null,
       bubble,
-      m.failed ? h('button', { class: 'msg-retry', onclick: () => retryMessage(id, m) }, 'Not sent · Retry')
-        : lastOfRun ? h('span', { class: 'msg-time' }, m.pending ? 'Sending…' : timeOf(m.created_at)) : null));
+      m.failed ? h('button', { class: 'msg-retry', onclick: () => retryMessage(id, m) }, tr('Not sent · Retry'))
+        : lastOfRun ? h('span', { class: 'msg-time' }, m.pending ? tr('Sending…') : timeOf(m.created_at)) : null));
   });
   return out;
 }
@@ -246,8 +248,8 @@ function holdToDelete(el, chatId, m, mine) {
   const cancel = () => clearTimeout(timer);
   el.addEventListener('pointerdown', () => {
     timer = setTimeout(async () => {
-      if (await ask({ title: 'Delete this message?', message: 'It’s removed for everyone in the chat.', ok: 'Delete', danger: true })) {
-        deleteMessage(chatId, m).catch((e) => tell('Couldn’t delete', e.message));
+      if (await ask({ title: tr('Delete this message?'), message: tr('It’s removed for everyone in the chat.'), ok: tr('Delete'), danger: true })) {
+        deleteMessage(chatId, m).catch((e) => tell(tr('Couldn’t delete'), e.message));
       }
     }, 500);
   });
@@ -273,10 +275,10 @@ function convView(root, id, fixed = false) {
   }
 
   const input = h('textarea', {
-    class: 'composer-input', rows: '1', maxlength: String(MAX_LEN), placeholder: 'Message', 'aria-label': 'Message', enterkeyhint: 'enter',
+    class: 'composer-input', rows: '1', maxlength: String(MAX_LEN), placeholder: tr('Message'), 'aria-label': tr('Message'), enterkeyhint: 'enter',
   });
   input.value = drafts[id] || '';
-  const sendBtn = h('button', { class: 'composer-send', 'aria-label': 'Send', disabled: !input.value.trim() }, icon(ICONS.send));
+  const sendBtn = h('button', { class: 'composer-send', 'aria-label': tr('Send'), disabled: !input.value.trim() }, icon(ICONS.send));
   const grow = () => { input.style.height = 'auto'; input.style.height = `${Math.min(input.scrollHeight, 120)}px`; };
   input.addEventListener('input', () => { drafts[id] = input.value; sendBtn.disabled = !input.value.trim(); grow(); });
   const send = () => {
@@ -313,7 +315,7 @@ function convView(root, id, fixed = false) {
       if (!n) earlier.hidden = true;
       list.scrollTop = list.scrollHeight - before;
     },
-  }, 'Earlier messages');
+  }, tr('Earlier messages'));
   earlier.hidden = messagesOf(id).length < 50;
   const list = h('div', { class: 'msg-scroll' }, earlier, items);
   // Swipe down on the messages to fold the keyboard (it otherwise stays up).
@@ -325,9 +327,9 @@ function convView(root, id, fixed = false) {
   const titleEl = h('span', { class: 'conv-title display' }, title);
   const convRoot = h('div', { class: 'conv' },
     h('div', { class: 'conv-head' },
-      fixed ? h('span') : h('button', { class: 'icon-btn', 'aria-label': 'Back to chats', onclick: closeChat }, icon(ICONS.left)),
+      fixed ? h('span') : h('button', { class: 'icon-btn', 'aria-label': tr('Back to chats'), onclick: closeChat }, icon(ICONS.left)),
       titleEl,
-      h('button', { class: 'icon-btn', 'aria-label': 'Chat info', onclick: () => chatInfo(id) }, icon(chat.kind === 'group' ? ICONS.people : ICONS.more))),
+      h('button', { class: 'icon-btn', 'aria-label': tr('Chat info'), onclick: () => chatInfo(id) }, icon(chat.kind === 'group' ? ICONS.people : ICONS.more))),
     list,
     h('div', { class: 'composer' }, input, sendBtn));
   root.replaceChildren(convRoot);
@@ -415,7 +417,7 @@ function chatInfo(id) {
   const group = chat.kind === 'group';
   const mineGroup = group && chat.created_by === me;
   let layer;
-  const run = (fn) => async () => { layer.close(); try { await fn(); } catch (e) { tell('Couldn’t update', e.message); } };
+  const run = (fn) => async () => { layer.close(); try { await fn(); } catch (e) { tell(tr('Couldn’t update'), e.message); } };
   const members = membersOf(id);
   layer = openLayer('ask', h('div', { class: 'ask-card' },
     h('p', { class: 'ask-title display' }, chatTitle(chat)),
@@ -423,28 +425,28 @@ function chatInfo(id) {
       members.map((u) => h('div', { class: 'menu-item member-row' },
         h('span', { class: 'member-name' }, u === me ? `${nameOf(u)} (you)` : nameOf(u)),
         mineGroup && u !== me ? h('button', {
-          class: 'icon-btn', 'aria-label': `Remove ${nameOf(u)}`,
-          onclick: run(async () => { if (await ask({ title: `Remove ${nameOf(u)}?`, ok: 'Remove', danger: true })) await removeMember(id, u); }),
+          class: 'icon-btn', 'aria-label': tr('Remove {0}', nameOf(u)),
+          onclick: run(async () => { if (await ask({ title: tr('Remove {0}?', nameOf(u)), ok: tr('Remove'), danger: true })) await removeMember(id, u); }),
         }, icon(ICONS.close)) : null))) : null,
     h('div', { class: 'info-actions' },
       group ? h('button', { type: 'button', class: 'pill', onclick: run(async () => {
-        const name = await askText({ title: 'Rename group', value: chat.name || '', ok: 'Save' });
+        const name = await askText({ title: tr('Rename group'), value: chat.name || '', ok: tr('Save') });
         if (name) await renameGroup(id, name);
-      }) }, 'Rename') : null,
+      }) }, tr('Rename')) : null,
       group ? h('button', { type: 'button', class: 'pill', onclick: run(async () => {
-        const ids = await pickFriends([], { title: 'Add people', message: 'Friends to add to this group.', ok: 'Add', exclude: members });
+        const ids = await pickFriends([], { title: tr('Add people'), message: tr('Friends to add to this group.'), ok: tr('Add'), exclude: members });
         if (ids?.length) await addMembers(id, ids);
-      }) }, 'Add people') : null),
+      }) }, tr('Add people')) : null),
     h('div', { class: 'ask-actions' },
-      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => layer.close() }, 'Close'),
+      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => layer.close() }, tr('Close')),
       h('button', { type: 'button', class: 'ask-btn primary danger', onclick: run(async () => {
         const ok = await ask(group
-          ? { title: 'Leave this group?', message: 'You’ll stop getting its messages.', ok: 'Leave', danger: true }
-          : { title: 'Remove this chat?', message: 'It’s removed from your list. Your friend keeps their copy.', ok: 'Remove', danger: true });
+          ? { title: tr('Leave this group?'), message: tr('You’ll stop getting its messages.'), ok: tr('Leave'), danger: true }
+          : { title: tr('Remove this chat?'), message: tr('It’s removed from your list. Your friend keeps their copy.'), ok: tr('Remove'), danger: true });
         if (!ok) return;
         await leaveChat(id);
         closeChat();
-      }) }, group ? 'Leave' : 'Remove'))),
+      }) }, group ? tr('Leave') : tr('Remove')))),
   { onBackdrop: () => layer.close() });
 }
 
@@ -455,12 +457,13 @@ export function renderChat(root) {
   if (leaving) return;
   if (!chatEnabled()) {
     document.body.classList.remove('chatting');
-    root.replaceChildren(h('div', { class: 'settings chat-page' }, h('h1', { class: 'display' }, 'Chat'),
-      h('p', { class: 'set-note chat-empty' }, 'Sign in to chat with friends.')));
+    root.replaceChildren(h('div', { class: 'settings chat-page' }, h('h1', { class: 'display' }, tr('Chat')),
+      h('p', { class: 'set-note chat-empty' }, tr('Sign in to chat with friends.'))));
     return;
   }
   if (filmOn()) { filmChat(root); return; }
   if (filmChatShown) { filmChatShown = false; openId = null; } // back from film mode: the list
+  syncBack('chat', !!openId, () => closeChat()); // Android Back = back to the list
   if (openId) convView(root, openId);
   else listView(root);
 }
@@ -473,13 +476,13 @@ function filmChat(root) {
   const note = (text) => {
     document.body.classList.remove('chatting');
     conv = null;
-    root.replaceChildren(h('div', { class: 'settings chat-page' }, h('h1', { class: 'display' }, 'Chat'), h('p', { class: 'set-note chat-empty' }, text)));
+    root.replaceChildren(h('div', { class: 'settings chat-page' }, h('h1', { class: 'display' }, tr('Chat')), h('p', { class: 'set-note chat-empty' }, text)));
   };
-  if (!p) { note('Choose or create a project: tap the slate on the Calendar.'); return; }
-  if (!p.chat_id) { note('This project has no chat (Chat isn’t set up).'); return; }
+  if (!p) { note(tr('Choose or create a project: tap the slate on the Calendar.')); return; }
+  if (!p.chat_id) { note(tr('This project has no chat (Chat isn’t set up).')); return; }
   if (!getChat(p.chat_id)) {
     if (fetchedFor !== p.chat_id) { fetchedFor = p.chat_id; refreshChats(); }
-    note(chatStatus() === 'missing' ? 'Chat isn’t set up yet.' : 'Loading the project chat…');
+    note(chatStatus() === 'missing' ? tr('Chat isn’t set up yet.') : tr('Loading the project chat…'));
     return;
   }
   filmChatShown = true;

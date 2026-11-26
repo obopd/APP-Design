@@ -2,6 +2,8 @@
 // prompt and native <select> menus) so everything matches the app's design.
 // Each uses a <dialog> opened with showModal(), so it sits above any open sheet.
 import { h, icon, ICONS } from './util.js';
+import { tr, trn } from './i18n.js';
+import { onBack } from './platform.js';
 
 export function openLayer(className, content, { onBackdrop } = {}) {
   const dialog = h('dialog', { class: `layer ${className}` }, content);
@@ -9,20 +11,25 @@ export function openLayer(className, content, { onBackdrop } = {}) {
   dialog.addEventListener('click', (e) => { if (e.target === dialog && onBackdrop) onBackdrop(); });
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); if (onBackdrop) onBackdrop(); }); // Esc
   dialog.showModal();
-  return {
+  // Android Back = tapping outside (cancel); a card without that just closes.
+  let layer;
+  const release = onBack(() => (onBackdrop ? onBackdrop() : layer.close()));
+  layer = {
     dialog,
     close() {
+      release();
       dialog.classList.add('closing');
       setTimeout(() => { dialog.close(); dialog.remove(); }, 160);
     },
   };
+  return layer;
 }
 
 /**
  * Yes/no card. Resolves true for the confirm button, false otherwise.
  * danger: confirm button in red (for deletes).
  */
-export function ask({ title, message = '', ok = 'OK', cancel = 'Cancel', danger = false }) {
+export function ask({ title, message = '', ok = 'OK', cancel = tr('Cancel'), danger = false }) {
   return new Promise((resolve) => {
     let layer;
     const done = (answer) => { layer.close(); resolve(answer); };
@@ -37,13 +44,13 @@ export function ask({ title, message = '', ok = 'OK', cancel = 'Cancel', danger 
 }
 
 /** Message with a single button. */
-export const tell = (title, message = '') => ask({ title, message, ok: 'OK', cancel: null });
+export const tell = (title, message = '') => ask({ title, message, ok: tr('OK'), cancel: null });
 
 /**
  * Text-entry card. Resolves the typed text, or null when cancelled.
  * The field isn't focused automatically, so the keyboard waits for a tap.
  */
-export function askText({ title, message = '', value = '', placeholder = '', inputmode = 'text', ok = 'Save' }) {
+export function askText({ title, message = '', value = '', placeholder = '', inputmode = 'text', ok = tr('Save') }) {
   return new Promise((resolve) => {
     let layer;
     const input = h('input', { type: 'text', class: 'ask-input', value, placeholder, inputmode, autocomplete: 'off', enterkeyhint: 'done' });
@@ -56,7 +63,7 @@ export function askText({ title, message = '', value = '', placeholder = '', inp
     input,
     h('div', { class: 'ask-actions' },
       // autofocus here keeps showModal() from focusing the field (no keyboard until it's tapped)
-      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, 'Cancel'),
+      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, tr('Cancel')),
       h('button', { type: 'submit', class: 'ask-btn primary' }, ok))),
     { onBackdrop: () => done(null) });
   });
@@ -116,7 +123,7 @@ export function selectButton(options, value) {
 /**
  * Date card (the field opens the iPhone date wheel). Resolves 'YYYY-MM-DD' or null.
  */
-export function askDate({ title, message = '', value = '', min = '', ok = 'Move' }) {
+export function askDate({ title, message = '', value = '', min = '', ok = tr('Move') }) {
   return new Promise((resolve) => {
     let layer;
     const input = h('input', { type: 'date', class: 'ask-input ask-date', value, min: min || null });
@@ -128,7 +135,7 @@ export function askDate({ title, message = '', value = '', min = '', ok = 'Move'
     message ? h('p', { class: 'ask-message' }, message) : null,
     input,
     h('div', { class: 'ask-actions' },
-      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, 'Cancel'),
+      h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, tr('Cancel')),
       h('button', { type: 'submit', class: 'ask-btn primary' }, ok))),
     { onBackdrop: () => done(null) });
   });
@@ -150,7 +157,7 @@ export function snack(text, { action, onAction } = {}) {
  * Card with a checklist. options: [[value, label, sub?]]. Resolves the chosen values in the
  * options' order, or null when cancelled.
  */
-export function pickMany(options, selected = [], { title = 'Choose', message = '', empty = 'Nothing to choose yet.', ok = 'Done' } = {}) {
+export function pickMany(options, selected = [], { title = tr('Choose'), message = '', empty = tr('Nothing to choose yet.'), ok = tr('Done') } = {}) {
   return new Promise((resolve) => {
     const chosen = new Set(selected);
     let layer;
@@ -172,7 +179,7 @@ export function pickMany(options, selected = [], { title = 'Choose', message = '
       rows.length ? (message ? h('p', { class: 'ask-message' }, message) : null) : h('p', { class: 'ask-message' }, empty),
       h('div', { class: 'friend-pick' }, rows),
       h('div', { class: 'ask-actions' },
-        h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, 'Cancel'),
+        h('button', { type: 'button', class: 'ask-btn', autofocus: true, onclick: () => done(null) }, tr('Cancel')),
         h('button', { type: 'button', class: 'ask-btn primary', onclick: () => done(options.map(([v]) => v).filter((v) => chosen.has(v))) }, ok))),
     { onBackdrop: () => done(null) });
   });

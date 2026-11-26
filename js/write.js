@@ -8,8 +8,9 @@ import { tell, ask } from './ui.js';
 import {
   currentProject, docOf, editorOf, lockDoc, saveDoc, unlockDoc, nameOf, newId, filmStatus,
 } from './film.js';
+import { tr, trn } from './i18n.js';
 
-const LABELS = { story: 'Theme', characters: 'Characters', plot: 'Plot', script: 'Script' };
+const LABELS = { story: tr('Theme'), characters: tr('Characters'), plot: tr('Plot'), script: tr('Script') };
 // The stored document behind each section.
 const docKey = (sec) => (sec === 'characters' ? 'story' : sec);
 let section = localStorage.getItem('planner.filmsection') || 'story';
@@ -27,7 +28,7 @@ function normalize(sec, body = {}) {
   }
   if (sec === 'plot') {
     const acts = Array.isArray(body.acts) && body.acts.length ? body.acts
-      : ['Act 1', 'Act 2', 'Act 3'].map((title) => ({ id: newId(), title, cards: [] }));
+      : [tr('Act 1'), tr('Act 2'), tr('Act 3')].map((title) => ({ id: newId(), title, cards: [] }));
     return { acts };
   }
   const blocks = Array.isArray(body.blocks) && body.blocks.length ? body.blocks : [{ id: newId(), t: 'scene', x: '' }];
@@ -39,10 +40,10 @@ function normalize(sec, body = {}) {
 async function startEdit() {
   const key = docKey(section);
   const who = editorOf(key);
-  if (who) { tell(`${nameOf(who)} is editing`, `You can read ${LABELS[section]} now and edit it when they’re done.`); return; }
+  if (who) { tell(tr('{0} is editing', nameOf(who)), tr('You can read {0} now and edit it when they’re done.', LABELS[section])); return; }
   let ok = false;
-  try { ok = await lockDoc(key); } catch (e) { tell('Couldn’t start editing', e.message); return; }
-  if (!ok) { tell(`${nameOf(editorOf(key))} just started editing`, 'Try again when they’re done.'); rerender(); return; }
+  try { ok = await lockDoc(key); } catch (e) { tell(tr('Couldn’t start editing'), e.message); return; }
+  if (!ok) { tell(tr('{0} just started editing', nameOf(editorOf(key))), tr('Try again when they’re done.')); rerender(); return; }
   const doc = docOf(key);
   editing = { section, pid: currentProject().id, body: normalize(section, structuredClone(doc?.body || {})), lost: false };
   editing.beat = setInterval(() => save(true), 45000); // keep the lock while the screen sits open
@@ -139,36 +140,36 @@ const tiny = (label, svg, fn) => tapBtn({ class: 'icon-btn write-tiny', 'aria-la
 
 function themeRead(b) {
   const part = (title, text) => h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, title),
-    text ? h('p', { class: 'w-text' }, text) : h('p', { class: 'w-empty' }, 'Not written yet'));
-  return h('div', { class: 'w-doc' }, part('Theme', b.theme), part('Message', b.message), part('Notes', b.notes));
+    text ? h('p', { class: 'w-text' }, text) : h('p', { class: 'w-empty' }, tr('Not written yet')));
+  return h('div', { class: 'w-doc' }, part(tr('Theme'), b.theme), part(tr('Message'), b.message), part(tr('Notes'), b.notes));
 }
 
 function themeEdit(b) {
   return h('div', { class: 'w-doc editing' },
-    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, 'Theme'), area(b.theme, 'What the film is about, in a few words.', (v) => { b.theme = v; })),
-    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, 'Message'), area(b.message, 'What the audience should feel or take away.', (v) => { b.message = v; })),
-    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, 'Notes'), area(b.notes, 'Motifs, tone, references…', (v) => { b.notes = v; })));
+    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, tr('Theme')), area(b.theme, tr('What the film is about, in a few words.'), (v) => { b.theme = v; })),
+    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, tr('Message')), area(b.message, tr('What the audience should feel or take away.'), (v) => { b.message = v; })),
+    h('section', { class: 'w-part' }, h('h3', { class: 'w-h' }, tr('Notes')), area(b.notes, tr('Motifs, tone, references…'), (v) => { b.notes = v; })));
 }
 
 /* ---------- Characters ---------- */
 
 const CHAR_FIELDS = [
-  ['description', 'Description', 'Appearance, personality, how they speak…'],
-  ['goal', 'Goal', 'What they want — and what they really need'],
-  ['arc', 'Arc', 'How they change from beginning to end'],
-  ['symbolism', 'Symbolism', 'What they stand for; objects, colors, motifs tied to them'],
-  ['backstory', 'Backstory', 'What happened before the film'],
-  ['relationships', 'Relationships', 'Who they’re tied to, and how'],
-  ['notes', 'Notes', 'Casting ideas, references, anything else'],
+  ['description', tr('Description'), tr('Appearance, personality, how they speak…')],
+  ['goal', tr('Goal'), tr('What they want — and what they really need')],
+  ['arc', tr('Arc'), tr('How they change from beginning to end')],
+  ['symbolism', tr('Symbolism'), tr('What they stand for; objects, colors, motifs tied to them')],
+  ['backstory', tr('Backstory'), tr('What happened before the film')],
+  ['relationships', tr('Relationships'), tr('Who they’re tied to, and how')],
+  ['notes', tr('Notes'), tr('Casting ideas, references, anything else')],
 ];
 
 function charactersRead(b) {
-  if (!b.characters.length) return h('div', { class: 'w-doc' }, h('p', { class: 'w-empty' }, 'No characters yet'));
+  if (!b.characters.length) return h('div', { class: 'w-doc' }, h('p', { class: 'w-empty' }, tr('No characters yet')));
   return h('div', { class: 'w-doc' }, b.characters.map((c) => h('section', { class: 'w-char-card' },
     h('div', { class: 'w-char-top' },
       h('span', { class: 'chat-avatar w-char-av' }, (c.name || '?')[0].toUpperCase()),
       h('span', { class: 'w-char-id' },
-        h('b', { class: 'display' }, c.name || 'Unnamed'),
+        h('b', { class: 'display' }, c.name || tr('Unnamed')),
         [c.role, c.age].filter(Boolean).length ? h('small', {}, [c.role, c.age && `${c.age}`].filter(Boolean).join(' · ')) : null)),
     CHAR_FIELDS.filter(([k]) => (c[k] || '').trim()).map(([k, label]) => h('div', { class: 'w-char-f' },
       h('h4', {}, label), h('p', { class: 'w-text' }, c[k]))))));
@@ -178,18 +179,18 @@ function charactersEdit(b) {
   const root = h('div', { class: 'w-doc editing' });
   const cardEl = (c) => h('section', { class: 'w-char-card edit', 'data-char': c.id },
     h('div', { class: 'w-row' },
-      line(c.name, 'Name', (v) => { c.name = v; }, 'w-char-name'),
-      tiny('Move up', ICONS.up, () => move(c, -1)),
-      tiny('Move down', ICONS.down, () => move(c, 1)),
-      tiny('Delete character', ICONS.close, async () => {
-        if ((c.name || CHAR_FIELDS.some(([k]) => c[k])) && !await ask({ title: `Delete ${c.name || 'this character'}?`, ok: 'Delete', danger: true })) return;
+      line(c.name, tr('Name'), (v) => { c.name = v; }, 'w-char-name'),
+      tiny(tr('Move up'), ICONS.up, () => move(c, -1)),
+      tiny(tr('Move down'), ICONS.down, () => move(c, 1)),
+      tiny(tr('Delete character'), ICONS.close, async () => {
+        if ((c.name || CHAR_FIELDS.some(([k]) => c[k])) && !await ask({ title: tr('Delete {0}?', c.name || tr('this character')), ok: tr('Delete'), danger: true })) return;
         b.characters.splice(b.characters.indexOf(c), 1);
         changed();
         root.querySelector(`[data-char="${c.id}"]`)?.remove();
       })),
     h('div', { class: 'w-row w-char-meta' },
-      line(c.role || '', 'Role (lead, antagonist, …)', (v) => { c.role = v; }, 'w-char-role'),
-      line(c.age || '', 'Age', (v) => { c.age = v; }, 'w-char-age')),
+      line(c.role || '', tr('Role (lead, antagonist, …)'), (v) => { c.role = v; }, 'w-char-role'),
+      line(c.age || '', tr('Age'), (v) => { c.age = v; }, 'w-char-age')),
     CHAR_FIELDS.map(([k, label, ph]) => h('div', { class: 'w-char-f' },
       h('h4', {}, label), area(c[k] || '', ph, (v) => { c[k] = v; }))));
   const add = tapBtn({ class: 'pill w-add' }, (typing) => {
@@ -201,7 +202,7 @@ function charactersEdit(b) {
     el.querySelectorAll('textarea').forEach(fit);
     reveal(el);
     if (typing) el.querySelector('input').focus({ preventScroll: true });
-  }, '+ Character');
+  }, tr('+ Character'));
   const move = (c, dir) => {
     const i = b.characters.indexOf(c);
     const j = i + dir;
@@ -220,11 +221,11 @@ function charactersEdit(b) {
 function plotRead(b) {
   let n = 0;
   return h('div', { class: 'w-doc' }, b.acts.map((act) => h('section', { class: 'w-part' },
-    h('h3', { class: 'w-h' }, act.title || 'Act'),
+    h('h3', { class: 'w-h' }, act.title || tr('Act')),
     act.cards.length ? h('ol', { class: 'w-cards' }, act.cards.map((c) => h('li', { class: 'w-card' },
       h('span', { class: 'w-card-n' }, String(++n)),
-      h('span', { class: 'w-card-main' }, h('b', {}, c.title || 'Untitled'), c.note ? h('span', {}, c.note) : null))))
-      : h('p', { class: 'w-empty' }, 'No cards yet'))));
+      h('span', { class: 'w-card-main' }, h('b', {}, c.title || tr('Untitled')), c.note ? h('span', {}, c.note) : null))))
+      : h('p', { class: 'w-empty' }, tr('No cards yet')))));
 }
 
 function plotEdit(b) {
@@ -232,23 +233,23 @@ function plotEdit(b) {
   // Indexes are looked up when a button is used, so single cards can be added in place.
   const card = (act, c) => h('div', { class: 'w-card edit', 'data-card': c.id },
     h('div', { class: 'w-row' },
-      line(c.title, 'Scene / beat', (v) => { c.title = v; }, 'w-card-title'),
-      tiny('Move up', ICONS.up, () => move(act, c, -1)),
-      tiny('Move down', ICONS.down, () => move(act, c, 1)),
-      tiny('Delete card', ICONS.close, () => {
+      line(c.title, tr('Scene / beat'), (v) => { c.title = v; }, 'w-card-title'),
+      tiny(tr('Move up'), ICONS.up, () => move(act, c, -1)),
+      tiny(tr('Move down'), ICONS.down, () => move(act, c, 1)),
+      tiny(tr('Delete card'), ICONS.close, () => {
         act.cards.splice(act.cards.indexOf(c), 1);
         changed();
         root.querySelector(`[data-card="${c.id}"]`)?.remove();
       })),
-    area(c.note || '', 'What happens', (v) => { c.note = v; }));
+    area(c.note || '', tr('What happens'), (v) => { c.note = v; }));
 
   const actEl = (act) => {
     const cards = h('div', { class: 'w-cards-edit' }, act.cards.map((c) => card(act, c)));
     return h('section', { class: 'w-part', 'data-act': act.id },
       h('div', { class: 'w-row' },
-        line(act.title, 'Act title', (v) => { act.title = v; }, 'w-act-title'),
-        tiny('Delete act', ICONS.trash, () => {
-          if (act.cards.length) { tell('Move or delete its cards first.'); return; }
+        line(act.title, tr('Act title'), (v) => { act.title = v; }, 'w-act-title'),
+        tiny(tr('Delete act'), ICONS.trash, () => {
+          if (act.cards.length) { tell(tr('Move or delete its cards first.')); return; }
           b.acts.splice(b.acts.indexOf(act), 1);
           changed();
           root.querySelector(`[data-act="${act.id}"]`)?.remove();
@@ -264,17 +265,17 @@ function plotEdit(b) {
         el.querySelectorAll('textarea').forEach(fit);
         reveal(el);
         if (typing) el.querySelector('input').focus({ preventScroll: true });
-      }, '+ Card'));
+      }, tr('+ Card')));
   };
 
   const addAct = tapBtn({ class: 'pill w-add' }, () => {
-    const act = { id: newId(), title: `Act ${b.acts.length + 1}`, cards: [] };
+    const act = { id: newId(), title: tr('Act {0}', b.acts.length + 1), cards: [] };
     b.acts.push(act);
     changed();
     const el = actEl(act);
     root.insertBefore(el, addAct);
     reveal(el);
-  }, '+ Act');
+  }, tr('+ Act'));
 
   // Up/down moves within an act, and across into the previous / next act at its edges.
   const move = (act, c, dir) => {
@@ -306,13 +307,13 @@ function reveal(el) {
 
 /* ---------- Script (screenplay blocks) ---------- */
 
-const TYPES = [['scene', 'Scene'], ['action', 'Action'], ['character', 'Character'], ['dialogue', 'Dialogue'], ['paren', '( )'], ['transition', 'Transition']];
+const TYPES = [['scene', tr('Scene')], ['action', tr('Action')], ['character', tr('Character')], ['dialogue', tr('Dialogue')], ['paren', '( )'], ['transition', tr('Transition')]];
 const NEXT = { scene: 'action', action: 'action', character: 'dialogue', paren: 'dialogue', dialogue: 'action', transition: 'scene' };
-const PLACE = { scene: 'INT. LOCATION - DAY', action: 'What we see…', character: 'NAME', dialogue: 'Line', paren: '(beat)', transition: 'CUT TO:' };
+const PLACE = { scene: tr('INT. LOCATION - DAY'), action: tr('What we see…'), character: tr('NAME'), dialogue: tr('Line'), paren: tr('(beat)'), transition: tr('CUT TO:') };
 
 function scriptRead(b) {
   const filled = b.blocks.filter((x) => x.x.trim());
-  if (!filled.length) return h('div', { class: 'w-doc' }, h('p', { class: 'w-empty' }, 'No script yet'));
+  if (!filled.length) return h('div', { class: 'w-doc' }, h('p', { class: 'w-empty' }, tr('No script yet')));
   let scene = 0;
   const scenes = filled.filter((x) => x.t === 'scene').length;
   return h('div', { class: 'w-doc' },
@@ -399,7 +400,7 @@ function scriptEdit(b) {
       list.append(el);
       fit(el);
       focusAt(el);
-    }, '+ Scene'));
+    }, tr('+ Scene')));
 }
 
 /* ---------- Page ---------- */
@@ -409,9 +410,9 @@ const EDIT = { story: themeEdit, characters: charactersEdit, plot: plotEdit, scr
 
 function since(iso) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
-  if (mins < 60 * 24) return `${Math.round(mins / 60)} h ago`;
+  if (mins < 1) return tr('just now');
+  if (mins < 60) return tr('{0} min ago', mins);
+  if (mins < 60 * 24) return tr('{0} h ago', Math.round(mins / 60));
   return fmt({ month: 'short', day: 'numeric' }).format(new Date(iso));
 }
 
@@ -421,10 +422,10 @@ export function renderWrite(root) {
   rootEl = root;
   const p = currentProject();
   if (!p) {
-    root.replaceChildren(h('div', { class: 'settings write-page' }, h('h1', { class: 'display' }, 'Write'),
+    root.replaceChildren(h('div', { class: 'settings write-page' }, h('h1', { class: 'display' }, tr('Write')),
       h('p', { class: 'set-note' }, filmStatus() === 'missing'
-        ? 'Film mode isn’t set up yet.'
-        : 'Choose or create a project: tap the slate on the Calendar.')));
+        ? tr('Film mode isn’t set up yet.')
+        : tr('Choose or create a project: tap the slate on the Calendar.'))));
     return;
   }
   // While editing this section, leave the editor alone (typing must not be interrupted).
@@ -445,9 +446,9 @@ export function renderWrite(root) {
     },
   }, label)));
   const action = mine
-    ? h('button', { class: 'pill write-done', onclick: finishEditing }, 'Done')
-    : other ? h('span', { class: 'write-lock' }, `${nameOf(other)} is editing`)
-      : h('button', { class: 'pill', onclick: startEdit }, 'Edit');
+    ? h('button', { class: 'pill write-done', onclick: finishEditing }, tr('Done'))
+    : other ? h('span', { class: 'write-lock' }, tr('{0} is editing', nameOf(other)))
+      : h('button', { class: 'pill', onclick: startEdit }, tr('Edit'));
   const body = mine ? EDIT[section](editing.body) : READ[section](normalize(section, doc?.body || {}));
   // The name, Edit / Done and the section switch stay pinned while scrolling.
   const top = h('div', { class: 'page-sticky' },
@@ -457,9 +458,9 @@ export function renderWrite(root) {
     tabs);
   const page = h('div', { class: 'settings write-page' },
     top,
-    h('p', { class: 'write-banner', hidden: true }, 'Not saved: your editing time ran out. Tap Done to try again.'),
+    h('p', { class: 'write-banner', hidden: true }, tr('Not saved: your editing time ran out. Tap Done to try again.')),
     !mine && doc?.updated_by && doc?.updated_at && Object.keys(doc.body || {}).length
-      ? h('p', { class: 'w-meta' }, `Edited by ${nameOf(doc.updated_by)} · ${since(doc.updated_at)}`) : null,
+      ? h('p', { class: 'w-meta' }, tr('Edited by {0} · {1}', nameOf(doc.updated_by), since(doc.updated_at))) : null,
     body);
   // Switching between reading and editing the same section keeps your place.
   const old = root.querySelector('.write-page');

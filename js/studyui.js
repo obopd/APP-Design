@@ -6,22 +6,24 @@ import { ask, tell, askText, pick, selectButton, snack, openLayer } from './ui.j
 import {
   decks, deck, deckTree, deckIds, childDecks, deckPath, addDeck, deleteDeck, put, presets, presetOf, noteTypes, noteType,
   note, cardsOfNote, addNote, updateNote, deleteNotes, duplicateOf, answerCard, bury, setSuspended, setFlag,
-  dueCounts, nextCard, reviewsOf, getItem, studyStatus, defaultDeck, uid, remove,
+  dueCounts, nextCard, reviewsOf, getItem, studyStatus, defaultDeck, uid, remove, shownName,
 } from './study.js';
 import { renderCard, safeFragment, cleanHtml, plain, styleClass } from './cardtext.js';
 import { openNoteTypes } from './studytypes.js';
 import { paintOcclusion, occlusionEditor } from './occlusion.js';
 import { preview, dueLabel, currentR, withDefaults, dayOf } from './srs.js';
 import { fillMedia, pickImage, uploadState } from './studymedia.js';
+import { tr, trn } from './i18n.js';
+import { syncBack } from './platform.js';
 
 const sounds = (html) => [...String(html).matchAll(/\[sound:([^\]]+)\]/g)].map((m) => m[1].trim());
 
 const sheet = document.getElementById('study-sheet');
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
-export const FLAGS = [[0, 'No flag'], [1, 'Red'], [2, 'Orange'], [3, 'Green'], [4, 'Blue'], [5, 'Pink'], [6, 'Turquoise'], [7, 'Purple']];
+export const FLAGS = [[0, tr('No flag')], [1, tr('Red')], [2, tr('Orange')], [3, tr('Green')], [4, tr('Blue')], [5, tr('Pink')], [6, tr('Turquoise')], [7, tr('Purple')]];
 const flagDot = (n) => (n ? h('span', { class: `flag-dot flag-${n}`, 'aria-label': `${FLAGS[n][1]} flag` }) : null);
-const countTrio = (c) => h('span', { class: 'trio', 'aria-label': `${c.new} new, ${c.learn} learning, ${c.review} to review` },
+const countTrio = (c) => h('span', { class: 'trio', 'aria-label': tr('{0} new, {1} learning, {2} to review', c.new, c.learn, c.review) },
   h('span', { class: 'n-new', 'data-zero': c.new ? null : '1' }, String(c.new)),
   h('span', { class: 'n-learn', 'data-zero': c.learn ? null : '1' }, String(c.learn)),
   h('span', { class: 'n-review', 'data-zero': c.review ? null : '1' }, String(c.review)));
@@ -32,7 +34,7 @@ export const setModeMenu = (fn) => { modeMenu = fn; };
 function modeButton() {
   const art = document.querySelector('#brand .brand-study')?.cloneNode(true);
   if (art) art.setAttribute('class', 'mode-art');
-  return h('button', { class: 'mode-btn', 'aria-label': 'Switch mode', onclick: (e) => modeMenu(e.currentTarget) }, art);
+  return h('button', { class: 'mode-btn', 'aria-label': tr('Switch mode'), onclick: (e) => modeMenu(e.currentTarget) }, art);
 }
 
 let openDeckId = null; // the deck whose overview shows in the Decks tab
@@ -44,21 +46,23 @@ export function renderDecks(root, { onImport }) {
   rerender = () => renderDecks(root, { onImport });
   if (session) return; // the review screen is on top
   if (openDeckId && !deck(openDeckId)) openDeckId = null;
+  // Android Back: a deck's page → its parent deck (or the list).
+  syncBack('deck', !!openDeckId, () => { const d = deck(openDeckId); openDeckId = d?.parent && deck(d.parent) ? d.parent : null; rerender(); });
   if (openDeckId) { root.replaceChildren(overview(openDeckId)); return; }
   const tree = deckTree();
   const missing = studyStatus() === 'missing';
   root.replaceChildren(h('div', { class: 'settings study-page' },
     h('div', { class: 'page-head' },
-      h('span', { class: 'head-title' }, modeButton(), h('h1', { class: 'display' }, 'Decks')),
+      h('span', { class: 'head-title' }, modeButton(), h('h1', { class: 'display' }, tr('Decks'))),
       h('span', { class: 'head-btns' },
-        h('button', { class: 'icon-btn page-add', 'aria-label': 'Import from Anki', onclick: onImport }, icon(ICONS.download)),
-        h('button', { class: 'icon-btn page-add section-folder', 'aria-label': 'New deck', onclick: () => newDeck(null) }, icon(ICONS.folderPlus)),
-        h('button', { class: 'icon-btn page-add', 'aria-label': 'Add card', onclick: () => openNoteSheet() }, icon(ICONS.plus)))),
-    missing ? h('p', { class: 'set-note' }, 'Saved on this phone only: run supabase/study.sql in Supabase to sync.') : null,
-    uploadState().running ? h('p', { class: 'set-note upload-note' }, `Uploading images ${uploadState().done} / ${uploadState().total}`) : null,
+        h('button', { class: 'icon-btn page-add', 'aria-label': tr('Import from Anki'), onclick: onImport }, icon(ICONS.download)),
+        h('button', { class: 'icon-btn page-add section-folder', 'aria-label': tr('New deck'), onclick: () => newDeck(null) }, icon(ICONS.folderPlus)),
+        h('button', { class: 'icon-btn page-add', 'aria-label': tr('Add card'), onclick: () => openNoteSheet() }, icon(ICONS.plus)))),
+    missing ? h('p', { class: 'set-note' }, tr('Saved on this phone only: run supabase/study.sql in Supabase to sync.')) : null,
+    uploadState().running ? h('p', { class: 'set-note upload-note' }, tr('Uploading images {0} / {1}', uploadState().done, uploadState().total)) : null,
     tree.length
       ? h('ul', { class: 'deck-list' }, tree.map(({ deck: d, depth }) => deckRow(d, depth)).filter(Boolean))
-      : h('p', { class: 'set-note study-empty' }, 'No decks yet. Tap + to add a card, or ↓ to bring in an Anki deck.'),
+      : h('p', { class: 'set-note study-empty' }, tr('No decks yet. Tap + to add a card, or ↓ to bring in an Anki deck.')),
   ));
 }
 
@@ -72,7 +76,7 @@ function deckRow(d, depth) {
   const kids = childDecks(d.id).length;
   return h('li', { class: `deck-row${d.filtered ? ' filtered' : ''}`, style: `--depth:${depth}` },
     kids ? h('button', {
-      class: `deck-fold${d.collapsed ? '' : ' open'}`, 'aria-label': d.collapsed ? `Open ${d.name}` : `Close ${d.name}`,
+      class: `deck-fold${d.collapsed ? '' : ' open'}`, 'aria-label': d.collapsed ? tr('Open {0}', d.name) : tr('Close {0}', d.name),
       onclick: () => put({ ...d, collapsed: !d.collapsed }),
     }, icon(ICONS.right)) : h('span', { class: 'deck-fold' }),
     h('button', { class: 'deck-name', onclick: () => { openDeckId = d.id; rerender(); } }, d.name),
@@ -80,7 +84,7 @@ function deckRow(d, depth) {
 }
 
 async function newDeck(parent) {
-  const name = await askText({ title: parent ? `New deck in ${deck(parent).name}` : 'New deck', placeholder: 'e.g. Biology', ok: 'Create' });
+  const name = await askText({ title: parent ? tr('New deck in {0}', deck(parent).name) : tr('New deck'), placeholder: tr('e.g. Biology'), ok: tr('Create') });
   if (name && name.trim()) addDeck(name, parent);
 }
 
@@ -93,48 +97,48 @@ function overview(id) {
   const more = async (e) => {
     const anchor = e.currentTarget;
     const v = await pick(anchor, [
-      ...(d.filtered ? [] : [['sub', 'Add subdeck'], ['move', 'Move into…'], ['rename', 'Rename']]),
-      ['delete', d.filtered ? 'Delete session' : 'Delete deck'],
+      ...(d.filtered ? [] : [['sub', tr('Add subdeck')], ['move', tr('Move into…')], ['rename', tr('Rename')]]),
+      ['delete', d.filtered ? tr('Delete session') : tr('Delete deck')],
     ]);
     if (v === 'sub') newDeck(id);
     if (v === 'move') {
       // Any other deck (not itself or one of its own subdecks), or the top of the list.
       const own = new Set(deckIds(id));
-      const to = await pick(anchor, [['', 'Top level'], ...deckTree().filter(({ deck: x }) => !x.filtered && !own.has(x.id))
+      const to = await pick(anchor, [['', tr('Top level')], ...deckTree().filter(({ deck: x }) => !x.filtered && !own.has(x.id))
         .map(({ deck: x, depth }) => [x.id, `${'\u2002'.repeat(depth * 2)}${x.name}`])], d.parent || '');
       if (to !== undefined && (to || null) !== (d.parent || null)) {
         put({ ...d, parent: to || null });
-        snack(to ? `Moved into ${deck(to).name}` : 'Moved to the top level');
+        snack(to ? tr('Moved into {0}', deck(to).name) : tr('Moved to the top level'));
       }
     }
     if (v === 'rename') {
-      const name = await askText({ title: 'Rename deck', value: d.name, ok: 'Save' });
+      const name = await askText({ title: tr('Rename deck'), value: d.name, ok: tr('Save') });
       if (name && name.trim()) put({ ...d, name: name.trim().replace(/::/g, ' ') });
     }
     if (v === 'delete') {
       const ok = await ask(d.filtered
-        ? { title: `Delete “${d.name}”?`, message: 'The cards stay in their own decks.', ok: 'Delete', danger: true }
-        : { title: `Delete “${d.name}”?`, message: 'Its subdecks and all their cards are deleted too.', ok: 'Delete', danger: true });
+        ? { title: tr('Delete “{0}”?', d.name), message: tr('The cards stay in their own decks.'), ok: tr('Delete'), danger: true }
+        : { title: tr('Delete “{0}”?', d.name), message: tr('Its subdecks and all their cards are deleted too.'), ok: tr('Delete'), danger: true });
       if (ok) { (d.filtered ? remove(id) : deleteDeck(id)); openDeckId = null; rerender(); }
     }
   };
   return h('div', { class: 'settings study-page deck-overview' },
     h('div', { class: 'page-head' },
-      h('button', { class: 'icon-btn back-btn', 'aria-label': 'Decks', onclick: () => { openDeckId = d.parent && deck(d.parent) ? d.parent : null; rerender(); } }, icon(ICONS.left)),
-      h('button', { class: 'icon-btn', 'aria-label': 'More', onclick: more }, icon(ICONS.more))),
+      h('button', { class: 'icon-btn back-btn', 'aria-label': tr('Decks'), onclick: () => { openDeckId = d.parent && deck(d.parent) ? d.parent : null; rerender(); } }, icon(ICONS.left)),
+      h('button', { class: 'icon-btn', 'aria-label': tr('More'), onclick: more }, icon(ICONS.more))),
     h('h1', { class: 'display ov-title' }, deckPath(id) || d.name),
     d.filtered ? h('p', { class: 'set-note ov-query' }, d.filtered.query) : null,
     h('div', { class: 'ov-counts' },
-      h('div', {}, h('b', { class: 'display n-new' }, String(c.new)), h('small', {}, 'New')),
-      h('div', {}, h('b', { class: 'display n-learn' }, String(c.learn)), h('small', {}, 'Learning')),
-      h('div', {}, h('b', { class: 'display n-review' }, String(c.review)), h('small', {}, 'To review'))),
+      h('div', {}, h('b', { class: 'display n-new' }, String(c.new)), h('small', {}, tr('New'))),
+      h('div', {}, h('b', { class: 'display n-learn' }, String(c.learn)), h('small', {}, tr('Learning'))),
+      h('div', {}, h('b', { class: 'display n-review' }, String(c.review)), h('small', {}, tr('To review')))),
     h('button', { class: 'study-now', disabled: !total && !nextCard(id).wait, onclick: () => startSession(id) },
-      total ? 'Study now' : nextCard(id).wait ? 'Learning cards later today' : 'Done for today'),
+      total ? tr('Study now') : nextCard(id).wait ? tr('Learning cards later today') : tr('Done for today')),
     h('div', { class: 'ov-actions' },
-      d.filtered ? null : h('button', { class: 'pill', onclick: () => openNoteSheet({ deckId: id }) }, 'Add'),
-      h('button', { class: 'pill', onclick: () => browseHook(d.filtered ? d.filtered.query : `deck:"${deckPath(id)}"`) }, 'Browse'),
-      d.filtered ? null : h('button', { class: 'pill', onclick: () => openOptions(id) }, 'Options'),
-      d.filtered ? null : h('button', { class: 'pill', onclick: () => openCustomStudy(id) }, 'Custom study')),
+      d.filtered ? null : h('button', { class: 'pill', onclick: () => openNoteSheet({ deckId: id }) }, tr('Add')),
+      h('button', { class: 'pill', onclick: () => browseHook(d.filtered ? d.filtered.query : `deck:"${deckPath(id)}"`) }, tr('Browse')),
+      d.filtered ? null : h('button', { class: 'pill', onclick: () => openOptions(id) }, tr('Options')),
+      d.filtered ? null : h('button', { class: 'pill', onclick: () => openCustomStudy(id) }, tr('Custom study'))),
     childDecks(id).length ? h('ul', { class: 'deck-list ov-subdecks' }, deckTree(id).map(({ deck: s, depth }) => deckRow(s, depth)).filter(Boolean)) : null);
 }
 
@@ -151,6 +155,7 @@ function startSession(deckId) {
   const root = document.getElementById('view-decks');
   session = { deckId, seen: new Set(), answered: 0, undo: null, root, card: null, shown: false, timer: 0 };
   document.body.classList.add('studying');
+  syncBack('review', true, () => endSession()); // Android Back ends the session
   showNext();
   keyHandler = (e) => onKey(e);
   document.addEventListener('keydown', keyHandler);
@@ -162,6 +167,7 @@ function endSession() {
   document.removeEventListener('keydown', keyHandler);
   document.body.classList.remove('studying');
   session = null;
+  syncBack('review', false);
   rerender();
 }
 
@@ -181,20 +187,20 @@ function paintReview() {
   const s = session;
   const c = dueCounts(s.deckId, Date.now(), s.seen);
   const top = h('div', { class: 'rv-top' },
-    h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: endSession }, icon(ICONS.close)),
+    h('button', { class: 'icon-btn', 'aria-label': tr('Close'), onclick: endSession }, icon(ICONS.close)),
     countTrio(c),
     h('span', { class: 'rv-tools' },
-      s.undo ? h('button', { class: 'icon-btn', 'aria-label': 'Undo', onclick: undoLast }, icon(ICONS.undo)) : null,
-      s.card ? h('button', { class: 'icon-btn', 'aria-label': 'Card menu', onclick: (e) => cardMenu(e.currentTarget) }, icon(ICONS.more)) : null));
+      s.undo ? h('button', { class: 'icon-btn', 'aria-label': tr('Undo'), onclick: undoLast }, icon(ICONS.undo)) : null,
+      s.card ? h('button', { class: 'icon-btn', 'aria-label': tr('Card menu'), onclick: (e) => cardMenu(e.currentTarget) }, icon(ICONS.more)) : null));
   if (!s.card) {
-    const later = s.wait ? `Next learning card at ${fmt({ hour: 'numeric', minute: '2-digit' }).format(new Date(s.wait))}.` : '';
+    const later = s.wait ? tr('Next learning card at {0}.', fmt({ hour: 'numeric', minute: '2-digit' }).format(new Date(s.wait))) : '';
     page(s, true, top,
       h('div', { class: 'rv-done' },
-        h('p', { class: 'display rv-done-title' }, s.wait ? 'Almost done' : 'Done for today'),
-        h('p', { class: 'set-note' }, later || 'Come back tomorrow, or start a custom study session.'),
+        h('p', { class: 'display rv-done-title' }, s.wait ? tr('Almost done') : tr('Done for today')),
+        h('p', { class: 'set-note' }, later || tr('Come back tomorrow, or start a custom study session.')),
         h('div', { class: 'ov-actions' },
-          deck(s.deckId)?.filtered ? null : h('button', { class: 'pill', onclick: () => { const id = s.deckId; endSession(); openCustomStudy(id); } }, 'Custom study'),
-          h('button', { class: 'pill', onclick: endSession }, 'Back'))));
+          deck(s.deckId)?.filtered ? null : h('button', { class: 'pill', onclick: () => { const id = s.deckId; endSession(); openCustomStudy(id); } }, tr('Custom study')),
+          h('button', { class: 'pill', onclick: endSession }, tr('Back|nav')))));
     return;
   }
   const n = note(s.card.note);
@@ -207,7 +213,7 @@ function paintReview() {
     if (!s.shown) {
       const input = h('input', {
         type: 'text', class: 'typein-input', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
-        enterkeyhint: 'done', placeholder: 'Type the answer', 'aria-label': 'Your answer', value: s.typed,
+        enterkeyhint: 'done', placeholder: tr('Type the answer'), 'aria-label': tr('Your answer'), value: s.typed,
         oninput: (e) => { s.typed = e.target.value; },
         onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); reveal(); } },
       });
@@ -217,9 +223,9 @@ function paintReview() {
   const flag = s.card.flag ? h('span', { class: `rv-flag flag-${s.card.flag}`, 'aria-label': `${FLAGS[s.card.flag][1]} flag` }) : null;
   const bottom = s.shown
     ? h('div', { class: 'rv-answers' }, preview(s.card, presetOf(s.card.deck)).map(({ rating, label }) => h('button', {
-      class: `rv-btn r${rating}`, onclick: () => answerNow(rating), 'aria-label': `${['Again', 'Hard', 'Good', 'Easy'][rating - 1]}, ${label}`,
-    }, h('small', {}, label), h('span', {}, ['Again', 'Hard', 'Good', 'Easy'][rating - 1]))))
-    : h('div', { class: 'rv-answers' }, h('button', { class: 'rv-show', onclick: reveal }, 'Show answer'));
+      class: `rv-btn r${rating}`, onclick: () => answerNow(rating), 'aria-label': `${[tr('Again'), tr('Hard'), tr('Good'), tr('Easy')][rating - 1]}, ${label}`,
+    }, h('small', {}, label), h('span', {}, [tr('Again'), tr('Hard'), tr('Good'), tr('Easy')][rating - 1]))))
+    : h('div', { class: 'rv-answers' }, h('button', { class: 'rv-show', onclick: reveal }, tr('Show answer')));
   if (type.io && n) paintOcclusion(face, type, n, s.card.ord, s.shown);
   page(s, false, top, h('div', { class: 'rv-scroll' }, flag, face), bottom);
   // Sounds play by themselves when a side appears: the front's first, then the answer's own.
@@ -243,7 +249,7 @@ function typeResult(typed, expected) {
   const b = expected.trim();
   if (a && a.toLowerCase() === b.toLowerCase()) return h('span', { class: 'typed ok' }, b);
   return h('span', { class: 'typed' },
-    a ? h('s', { class: 'typed-wrong' }, a) : h('span', { class: 'typed-none' }, '(no answer)'),
+    a ? h('s', { class: 'typed-wrong' }, a) : h('span', { class: 'typed-none' }, tr('(no answer)')),
     ' → ', h('span', { class: 'typed-right' }, b));
 }
 
@@ -278,8 +284,8 @@ async function cardMenu(anchor) {
   const s = session;
   const c = getItem(s.card.id) || s.card;
   const v = await pick(anchor, [
-    ['edit', 'Edit note'], ['flag', 'Flag…'], ['bury', 'Bury card'], ['burynote', 'Bury note'],
-    ['suspend', 'Suspend card'], ['info', 'Card info'],
+    ['edit', tr('Edit note')], ['flag', tr('Flag…')], ['bury', tr('Bury card')], ['burynote', tr('Bury note')],
+    ['suspend', tr('Suspend card')], ['info', tr('Card info')],
   ]);
   if (!v || !session) return;
   if (v === 'edit') { openNoteSheet({ noteId: c.note, onSaved: () => session && paintReview() }); return; }
@@ -289,9 +295,9 @@ async function cardMenu(anchor) {
     if (f !== undefined) { setFlag([c], f); s.card = getItem(c.id); paintReview(); }
     return;
   }
-  if (v === 'bury') { bury([c]); snack('Buried until tomorrow'); }
-  if (v === 'burynote') { bury(cardsOfNote(c.note)); snack('Note buried until tomorrow'); }
-  if (v === 'suspend') { setSuspended([c], true); snack('Suspended'); }
+  if (v === 'bury') { bury([c]); snack(tr('Buried until tomorrow')); }
+  if (v === 'burynote') { bury(cardsOfNote(c.note)); snack(tr('Note buried until tomorrow')); }
+  if (v === 'suspend') { setSuspended([c], true); snack(tr('Suspended')); }
   s.undo = null;
   showNext();
 }
@@ -352,16 +358,16 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   const editing = noteId ? note(noteId) : null;
   const lastType = localStorage.getItem('planner.studytype');
   let type = noteType(editing?.type || typeId || lastType || 'nt-basic');
-  const typeBtn = selectButton(noteTypes().map((t) => [t.id, t.name]), type.id);
+  const typeBtn = selectButton(noteTypes().map((t) => [t.id, shownName(t.name)]), type.id);
   const deckBtn = selectButton([], '');
   const fillDecks = (sel) => {
     const opts = deckTree().filter(({ deck: d }) => !d.filtered).map(({ deck: d, depth }) => [d.id, `${'\u2002'.repeat(depth * 2)}${d.name}`]);
-    deckBtn.setOptions(opts.length ? opts : [['', 'Default']], opts.length ? sel || opts[0][0] : '');
+    deckBtn.setOptions(opts.length ? opts : [['', tr('Default')]], opts.length ? sel || opts[0][0] : '');
   };
   const firstDeck = deckId || (editing && cardsOfNote(editing.id)[0]?.deck) || localStorage.getItem('planner.studydeck') || decks().find((d) => !d.filtered)?.id || '';
   fillDecks(deck(firstDeck) && !deck(firstDeck).filtered ? firstDeck : '');
-  const tags = h('input', { type: 'text', class: 'tags-input', placeholder: 'Tags (space between)', autocomplete: 'off', autocapitalize: 'off', 'aria-label': 'Tags', value: (editing?.tags || []).join(' ') });
-  const dupe = h('p', { class: 'dupe-note', hidden: true }, 'Duplicate: another note already has this.');
+  const tags = h('input', { type: 'text', class: 'tags-input', placeholder: tr('Tags (space between)'), autocomplete: 'off', autocapitalize: 'off', 'aria-label': tr('Tags'), value: (editing?.tags || []).join(' ') });
+  const dupe = h('p', { class: 'dupe-note', hidden: true }, tr('Duplicate: another note already has this.'));
   const fieldsBox = h('div', { class: 'note-fields' });
   let editors = {};
   let io = null; // image occlusion: the picture and its boxes
@@ -375,7 +381,7 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
     io = type.io ? occlusionEditor({ image: (String(values[type.io.image] || '').match(/<img[^>]*?\ssrc\s*=\s*"([^"]+)"/i) || [])[1] || null, text: values[type.io.occl] || '' }) : null;
     const shown = type.fields.filter((f) => !io || (f !== type.io.occl && f !== type.io.image));
     fieldsBox.replaceChildren(...(io ? [io.el] : []), ...shown.map((f, i) => {
-      const ed = h('div', { class: 'field-edit', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': f, 'data-field': f });
+      const ed = h('div', { class: 'field-edit', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': shownName(f), 'data-field': f });
       ed.append(safeFragment(values[f] || ''));
       fillMedia(ed);
       if (i === 0) ed.addEventListener('input', checkDupe);
@@ -385,7 +391,7 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
         newLine(ed);
       });
       editors[f] = ed;
-      return h('div', { class: 'note-field' }, h('span', { class: 'note-field-name' }, f), ed);
+      return h('div', { class: 'note-field' }, h('span', { class: 'note-field-name' }, shownName(f)), ed);
     }));
     checkDupe();
   };
@@ -403,10 +409,10 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   };
   typeBtn.addEventListener('change', () => retype(typeBtn.value));
   const typesBtn = h('button', {
-    type: 'button', class: 'icon-btn nt-open', 'aria-label': 'Note types',
+    type: 'button', class: 'icon-btn nt-open', 'aria-label': tr('Note types'),
     onclick: () => openNoteTypes({ typeId: type.id, onClose: () => {
       const id = noteTypes().some((t) => t.id === type.id) ? type.id : 'nt-basic';
-      typeBtn.setOptions(noteTypes().map((t) => [t.id, t.name]), id);
+      typeBtn.setOptions(noteTypes().map((t) => [t.id, shownName(t.name)]), id);
       retype(id);
     } }),
   }, icon(ICONS.cards));
@@ -414,12 +420,12 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   // Formatting (works on the field being typed in): bold, italic, underline, cloze.
   let lastEd = null;
   fieldsBox.addEventListener('focusin', (e) => { if (e.target.classList?.contains('field-edit')) lastEd = e.target; });
-  const fmtBtn = (label, cls, run) => h('button', {
+  const fmtBtn = (label, glyph, cls, run) => h('button', {
     type: 'button', class: `fmt-btn ${cls}`, 'aria-label': label,
     onpointerdown: (e) => e.preventDefault(), // keep the keyboard and selection
     onclick: run,
-  }, label === 'Cloze' ? '[…]' : label[0]);
-  const clozeBtn = fmtBtn('Cloze', 'fmt-cloze', () => {
+  }, glyph);
+  const clozeBtn = fmtBtn(tr('Cloze'), '[…]', 'fmt-cloze', () => {
     const ed = lastEd || editors[type.fields[0]];
     if (!ed) return;
     const used = [...(ed.innerHTML.matchAll(/\{\{c(\d+)::/g))].map((m) => Number(m[1]));
@@ -436,7 +442,7 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   noteBox = fieldsBox;
   noteRange = null;
   const photoBtn = h('button', {
-    type: 'button', class: 'fmt-btn fmt-img', 'aria-label': 'Add photo', onpointerdown: (e) => e.preventDefault(),
+    type: 'button', class: 'fmt-btn fmt-img', 'aria-label': tr('Add photo'), onpointerdown: (e) => e.preventDefault(),
     onclick: async () => {
       const ed = lastEd || editors[type.fields[0]];
       const name = await pickImage();
@@ -449,9 +455,9 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   }, icon(ICONS.image));
   const toolbar = h('div', { class: 'fmt-bar' },
     photoBtn,
-    fmtBtn('Bold', 'fmt-b', () => document.execCommand('bold')),
-    fmtBtn('Italic', 'fmt-i', () => document.execCommand('italic')),
-    fmtBtn('Underline', 'fmt-u', () => document.execCommand('underline')),
+    fmtBtn(tr('Bold'), 'B', 'fmt-b', () => document.execCommand('bold')),
+    fmtBtn(tr('Italic'), 'I', 'fmt-i', () => document.execCommand('italic')),
+    fmtBtn(tr('Underline'), 'U', 'fmt-u', () => document.execCommand('underline')),
     clozeBtn);
   const toolbarPaint = () => { clozeBtn.hidden = !type.cloze || !!type.io; photoBtn.hidden = !!type.io; };
   toolbarPaint();
@@ -465,11 +471,11 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   const submit = (ev) => {
     ev.preventDefault();
     const fields = read();
-    if (io && !io.image()) { tell('No picture yet', 'Tap Picture to choose one.'); return; }
-    if (io && !io.count()) { tell('Nothing hidden yet', 'Drag over a part of the picture to hide it. Each box is one card.'); return; }
-    if (!io && !plain(fields[type.fields[0]])) { tell('Nothing to add', `Fill in “${type.fields[0]}” first.`); return; }
+    if (io && !io.image()) { tell(tr('No picture yet'), tr('Tap Picture to choose one.')); return; }
+    if (io && !io.count()) { tell(tr('Nothing hidden yet'), tr('Drag over a part of the picture to hide it. Each box is one card.')); return; }
+    if (!io && !plain(fields[type.fields[0]])) { tell(tr('Nothing to add'), tr('Fill in “{0}” first.', type.fields[0])); return; }
     if (type.cloze && !/\{\{c\d+::/.test(Object.values(fields).join(' '))) {
-      tell('No cloze yet', 'Select a word and tap […] to hide it, or type {{c1::word}}.');
+      tell(tr('No cloze yet'), tr('Select a word and tap […] to hide it, or type {{c1::word}}.'));
       return;
     }
     const d = deckBtn.value || defaultDeck().id;
@@ -483,13 +489,13 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
       return;
     }
     const { cards: made } = addNote(type.id, fields, tags.value, d);
-    if (!made.length) { tell('No cards made', 'This note type made no cards from what was typed.'); return; }
-    snack(`Added ${made.length === 1 ? 'a card' : `${made.length} cards`}`);
+    if (!made.length) { tell(tr('No cards made'), tr('This note type made no cards from what was typed.')); return; }
+    snack(trn(made.length, 'Added a card', 'Added {0} cards'));
     buildFields({});
     onSaved();
   };
   const del = async () => {
-    if (!await ask({ title: 'Delete this note?', message: `Its ${cardsOfNote(editing.id).length} card(s) and their history are deleted.`, ok: 'Delete', danger: true })) return;
+    if (!await ask({ title: tr('Delete this note?'), message: trn(cardsOfNote(editing.id).length, 'Its card and its history are deleted.', 'Its {0} cards and their history are deleted.'), ok: tr('Delete'), danger: true })) return;
     deleteNotes([editing.id]);
     close();
     onSaved();
@@ -498,22 +504,22 @@ export function openNoteSheet({ noteId = null, deckId = null, typeId = null, onS
   sheet.replaceChildren(h('form', { novalidate: true, onsubmit: submit },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: close }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Close'), onclick: close }, icon(ICONS.close)),
       h('span', { class: 'spacer' }),
-      h('span', { class: 'sheet-title display' }, editing ? 'Edit' : 'Add'),
+      h('span', { class: 'sheet-title display' }, editing ? tr('Edit') : tr('Add')),
       h('span', { class: 'spacer' }),
-      editing ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete note', onclick: del }, icon(ICONS.trash)) : null,
-      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': editing ? 'Save' : 'Add' }, icon(ICONS.check))),
+      editing ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Delete note'), onclick: del }, icon(ICONS.trash)) : null,
+      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': editing ? tr('Save') : tr('Add') }, icon(ICONS.check))),
     h('div', { class: 'fields' },
-      h('div', { class: 'field' }, h('span', {}, 'Type'), h('span', { class: 'field-ctl' }, typeBtn, typesBtn)),
-      h('div', { class: 'field' }, h('span', {}, 'Deck'), deckBtn)),
+      h('div', { class: 'field' }, h('span', {}, tr('Type|note')), h('span', { class: 'field-ctl' }, typeBtn, typesBtn)),
+      h('div', { class: 'field' }, h('span', {}, tr('Deck')), deckBtn)),
     toolbar,
     fieldsBox,
     dupe,
     tags,
     editing ? h('div', { class: 'info-actions' }, cardsOfNote(editing.id).map((c) => h('button', {
       type: 'button', class: 'pill', onclick: () => openCardInfo(c),
-    }, `Card ${c.ord + 1} info`))) : null));
+    }, tr('Card {0} info', c.ord + 1)))) : null));
   sheet.showModal(); // no focus: the keyboard opens when a field is tapped
 }
 
@@ -530,23 +536,23 @@ export function openOptions(deckId) {
     const n = Number(m[1]);
     return { s: n / 60, m: n, h: n * 60, d: n * 1440, '': n }[m[2].toLowerCase()];
   }).filter((x) => x && x > 0);
-  const presetBtn = selectButton([...presets().map((p) => [p.id, p.name]), ['__new', 'New preset…']], preset.id);
+  const presetBtn = selectButton([...presets().map((p) => [p.id, shownName(p.name)]), ['__new', tr('New preset…')]], preset.id);
   const f = {};
   const build = () => {
-    f.newPerDay = num(preset.newPerDay, 'New cards per day');
-    f.reviewsPerDay = num(preset.reviewsPerDay, 'Maximum reviews per day');
-    f.learnSteps = steps(preset.learnSteps, 'Learning steps');
-    f.relearnSteps = steps(preset.relearnSteps, 'Relearning steps');
-    f.scheduler = selectButton([['fsrs', 'FSRS'], ['sm2', 'SM-2 (older)']], preset.scheduler);
-    f.retention = num(preset.retention, 'Desired retention', '0.01');
-    f.graduatingIvl = num(preset.graduatingIvl, 'Graduating interval');
-    f.easyIvl = num(preset.easyIvl, 'Easy interval');
-    f.startEase = num(preset.startEase, 'Starting ease', '0.05');
-    f.maxIvl = num(preset.maxIvl, 'Maximum interval');
-    f.leechThreshold = num(preset.leechThreshold, 'Leech threshold');
-    f.leechAction = selectButton([['suspend', 'Suspend card'], ['tag', 'Tag only']], preset.leechAction);
+    f.newPerDay = num(preset.newPerDay, tr('New cards per day'));
+    f.reviewsPerDay = num(preset.reviewsPerDay, tr('Maximum reviews per day'));
+    f.learnSteps = steps(preset.learnSteps, tr('Learning steps'));
+    f.relearnSteps = steps(preset.relearnSteps, tr('Relearning steps'));
+    f.scheduler = selectButton([['fsrs', 'FSRS'], ['sm2', tr('SM-2 (older)')]], preset.scheduler);
+    f.retention = num(preset.retention, tr('Desired retention'), '0.01');
+    f.graduatingIvl = num(preset.graduatingIvl, tr('Graduating interval'));
+    f.easyIvl = num(preset.easyIvl, tr('Easy interval'));
+    f.startEase = num(preset.startEase, tr('Starting ease'), '0.05');
+    f.maxIvl = num(preset.maxIvl, tr('Maximum interval'));
+    f.leechThreshold = num(preset.leechThreshold, tr('Leech threshold'));
+    f.leechAction = selectButton([['suspend', tr('Suspend card')], ['tag', tr('Tag only')]], preset.leechAction);
     f.burySiblings = h('input', { type: 'checkbox', class: 'switch', checked: preset.burySiblings });
-    f.newOrder = selectButton([['added', 'Order added'], ['random', 'Random']], preset.newOrder);
+    f.newOrder = selectButton([['added', tr('Order added')], ['random', tr('Random')]], preset.newOrder);
   };
   const row = (label, el, cls = '') => h('label', { class: `field ${cls}` }, h('span', {}, label), el);
   const body = h('div', { class: 'fields opt-fields' });
@@ -555,22 +561,22 @@ export function openOptions(deckId) {
     const fsrs = () => f.scheduler.value !== 'sm2';
     const used = decks().filter((x) => (x.preset || 'preset-default') === preset.id).length;
     body.replaceChildren(
-      h('p', { class: 'set-note' }, `Preset used by ${used} deck${used === 1 ? '' : 's'}.`),
-      h('h3', { class: 'section-label' }, 'Daily limits'),
-      row('New cards / day', f.newPerDay), row('Maximum reviews / day', f.reviewsPerDay),
-      h('h3', { class: 'section-label' }, 'Steps'),
-      row('Learning steps', f.learnSteps), row('Relearning steps', f.relearnSteps),
-      h('h3', { class: 'section-label' }, 'Scheduling'),
-      row('Scheduler', f.scheduler),
-      row('Desired retention', f.retention, 'only-fsrs'),
-      row('Graduating interval (days)', f.graduatingIvl, 'only-sm2'),
-      row('Easy interval (days)', f.easyIvl, 'only-sm2'),
-      row('Starting ease', f.startEase, 'only-sm2'),
-      row('Maximum interval (days)', f.maxIvl),
-      h('h3', { class: 'section-label' }, 'Lapses'),
-      row('Leech after (lapses)', f.leechThreshold), row('Leech action', f.leechAction),
-      h('h3', { class: 'section-label' }, 'Burying & order'),
-      row('Bury related cards', f.burySiblings), row('New cards', f.newOrder));
+      h('p', { class: 'set-note' }, trn(used, 'Preset used by 1 deck.', 'Preset used by {0} decks.')),
+      h('h3', { class: 'section-label' }, tr('Daily limits')),
+      row(tr('New cards / day'), f.newPerDay), row(tr('Maximum reviews / day'), f.reviewsPerDay),
+      h('h3', { class: 'section-label' }, tr('Steps')),
+      row(tr('Learning steps'), f.learnSteps), row(tr('Relearning steps'), f.relearnSteps),
+      h('h3', { class: 'section-label' }, tr('Scheduling')),
+      row(tr('Scheduler'), f.scheduler),
+      row(tr('Desired retention'), f.retention, 'only-fsrs'),
+      row(tr('Graduating interval (days)'), f.graduatingIvl, 'only-sm2'),
+      row(tr('Easy interval (days)'), f.easyIvl, 'only-sm2'),
+      row(tr('Starting ease'), f.startEase, 'only-sm2'),
+      row(tr('Maximum interval (days)'), f.maxIvl),
+      h('h3', { class: 'section-label' }, tr('Lapses')),
+      row(tr('Leech after (lapses)'), f.leechThreshold), row(tr('Leech action'), f.leechAction),
+      h('h3', { class: 'section-label' }, tr('Burying & order')),
+      row(tr('Bury related cards'), f.burySiblings), row(tr('New cards'), f.newOrder));
     const sync = () => {
       body.querySelectorAll('.only-fsrs').forEach((el) => { el.hidden = !fsrs(); });
       body.querySelectorAll('.only-sm2').forEach((el) => { el.hidden = fsrs(); });
@@ -581,10 +587,10 @@ export function openOptions(deckId) {
   paint();
   presetBtn.addEventListener('change', async () => {
     if (presetBtn.value === '__new') {
-      const name = await askText({ title: 'New preset', placeholder: 'e.g. Exams', ok: 'Create' });
+      const name = await askText({ title: tr('New preset'), placeholder: tr('e.g. Exams'), ok: tr('Create') });
       if (!name) { presetBtn.value = preset.id; return; }
       preset = { ...withDefaults(preset), id: uid(), name: name.trim() };
-      presetBtn.setOptions([...presets().map((p) => [p.id, p.name]), [preset.id, preset.name], ['__new', 'New preset…']], preset.id);
+      presetBtn.setOptions([...presets().map((p) => [p.id, shownName(p.name)]), [preset.id, shownName(preset.name)], ['__new', tr('New preset…')]], preset.id);
     } else {
       preset = { ...withDefaults(presets().find((p) => p.id === presetBtn.value)), id: presetBtn.value };
     }
@@ -617,12 +623,12 @@ export function openOptions(deckId) {
   sheet.replaceChildren(h('form', { novalidate: true, onsubmit: submit },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Cancel', onclick: () => sheet.close() }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Cancel'), onclick: () => sheet.close() }, icon(ICONS.close)),
       h('span', { class: 'spacer' }),
-      h('span', { class: 'sheet-title display' }, 'Options'),
+      h('span', { class: 'sheet-title display' }, tr('Options')),
       h('span', { class: 'spacer' }),
-      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': 'Save' }, icon(ICONS.check))),
-    h('div', { class: 'fields' }, h('div', { class: 'field' }, h('span', {}, 'Preset'), presetBtn)),
+      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
+    h('div', { class: 'fields' }, h('div', { class: 'field' }, h('span', {}, tr('Preset')), presetBtn)),
     body));
   sheet.showModal();
 }
@@ -632,24 +638,24 @@ export function openOptions(deckId) {
 export async function openCustomStudy(deckId) {
   const path = deckPath(deckId);
   const inDeck = `deck:"${path}"`;
-  const v = await choose('Custom study', [
-    ['forgot', 'Review forgotten cards', 'Cards you pressed Again on lately'],
-    ['ahead', 'Review ahead', 'Cards due in the next few days'],
-    ['new', 'Preview new cards', 'New cards, beyond today’s limit'],
-    ['tag', 'Study by tag', 'Cards with a tag'],
-    ['all', 'All cards in this deck', 'Due or not'],
-    ['search', 'Custom search', 'Anki search, e.g. is:due prop:lapses>3'],
+  const v = await choose(tr('Custom study'), [
+    ['forgot', tr('Review forgotten cards'), tr('Cards you pressed Again on lately')],
+    ['ahead', tr('Review ahead'), tr('Cards due in the next few days')],
+    ['new', tr('Preview new cards'), tr('New cards, beyond today’s limit')],
+    ['tag', tr('Study by tag'), tr('Cards with a tag')],
+    ['all', tr('All cards in this deck'), tr('Due or not')],
+    ['search', tr('Custom search'), tr('Anki search, e.g. is:due prop:lapses>3')],
   ]);
   if (!v) return;
   let query = '';
   let order = 'due';
   let limit = 100;
-  if (v === 'forgot') { const n = await askNum('Forgotten in the last … days', 1); if (n == null) return; query = `${inDeck} rated:${n}:1`; order = 'lapses'; }
-  if (v === 'ahead') { const n = await askNum('Due in the next … days', 3); if (n == null) return; query = `${inDeck} is:review prop:due<=${n} prop:due>0`; }
-  if (v === 'new') { const n = await askNum('How many new cards', 20); if (n == null) return; query = `${inDeck} is:new`; order = 'added'; limit = n; }
-  if (v === 'tag') { const t = await askText({ title: 'Tag', placeholder: 'e.g. verbs', ok: 'Study' }); if (!t) return; query = `${inDeck} tag:${t.trim().split(/\s+/)[0]}`; }
+  if (v === 'forgot') { const n = await askNum(tr('Forgotten in the last … days'), 1); if (n == null) return; query = `${inDeck} rated:${n}:1`; order = 'lapses'; }
+  if (v === 'ahead') { const n = await askNum(tr('Due in the next … days'), 3); if (n == null) return; query = `${inDeck} is:review prop:due<=${n} prop:due>0`; }
+  if (v === 'new') { const n = await askNum(tr('How many new cards'), 20); if (n == null) return; query = `${inDeck} is:new`; order = 'added'; limit = n; }
+  if (v === 'tag') { const t = await askText({ title: tr('Tag'), placeholder: tr('e.g. verbs'), ok: tr('Study') }); if (!t) return; query = `${inDeck} tag:${t.trim().split(/\s+/)[0]}`; }
   if (v === 'all') { query = inDeck; limit = 9999; }
-  if (v === 'search') { const q = await askText({ title: 'Search', value: `${inDeck} `, ok: 'Study' }); if (!q) return; query = q; }
+  if (v === 'search') { const q = await askText({ title: tr('Search'), value: `${inDeck} `, ok: tr('Study') }); if (!q) return; query = q; }
   // One custom session at a time (like Anki's "Custom Study Session").
   const old = decks().find((x) => x.filtered && x.name === 'Custom study session');
   const fd = { id: old?.id || uid(), kind: 'deck', name: 'Custom study session', parent: null, filtered: { query, order, limit } };
@@ -659,7 +665,7 @@ export async function openCustomStudy(deckId) {
 }
 
 function askNum(title, value) {
-  return askText({ title, value: String(value), ok: 'Study', inputmode: 'numeric' }).then((t) => {
+  return askText({ title, value: String(value), ok: tr('Study'), inputmode: 'numeric' }).then((t) => {
     if (t == null) return null;
     const n = Math.round(Number(t));
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -675,7 +681,7 @@ function choose(title, options) {
       h('div', { class: 'friend-pick' }, options.map(([v, label, sub]) => h('button', {
         type: 'button', class: 'menu-item', onclick: () => done(v),
       }, h('span', { class: 'pick-name' }, label, sub ? h('small', {}, sub) : null)))),
-      h('div', { class: 'ask-actions' }, h('button', { type: 'button', class: 'ask-btn', onclick: () => done(null) }, 'Cancel'))),
+      h('div', { class: 'ask-actions' }, h('button', { type: 'button', class: 'ask-btn', onclick: () => done(null) }, tr('Cancel')))),
     { onBackdrop: () => done(null) });
   });
 }
@@ -690,35 +696,35 @@ export function openCardInfo(cardIn) {
   const log = reviewsOf(c.id);
   const R = currentR(c);
   const today = dayOf(Date.now());
-  const due = c.suspended ? 'Suspended' : c.state === 'new' ? `New #${c.pos || 0}`
+  const due = c.suspended ? tr('Suspended') : c.state === 'new' ? tr('New #{0}', c.pos || 0)
     : c.state === 'review' ? `${dateFmt(c.due)} (${dueLabel(0, Math.max(0, dayOf(c.due) - today))})` : dateFmt(c.due);
   const rows = [
-    ['Added', n?.added ? dateFmt(n.added) : '—'],
-    ['First review', log[0] ? dateFmt(log[0].at) : '—'],
-    ['Latest review', log.at(-1) ? dateFmt(log.at(-1).at) : '—'],
-    ['Due', due],
-    ['Interval', c.ivl ? dueLabel(0, c.ivl) : '—'],
-    ['Stability', c.S != null ? dueLabel(0, Math.max(1, Math.round(c.S))) : '—'],
-    ['Difficulty', c.D != null ? `${Math.round((c.D - 1) / 9 * 100)}%` : '—'],
-    ['Retrievability', R != null ? `${Math.round(R * 100)}%` : '—'],
-    ['Ease', c.ease ? `${Math.round(c.ease * 100)}%` : '—'],
-    ['Reviews', String(c.reps || 0)],
-    ['Lapses', String(c.lapses || 0)],
-    ['Card', `${type.name} · ${type.cloze ? `Cloze ${c.ord + 1}` : type.templates[c.ord]?.name || ''}`],
-    ['Deck', deckPath(c.deck)],
+    [tr('Added'), n?.added ? dateFmt(n.added) : '—'],
+    [tr('First review'), log[0] ? dateFmt(log[0].at) : '—'],
+    [tr('Latest review'), log.at(-1) ? dateFmt(log.at(-1).at) : '—'],
+    [tr('Due|study'), due],
+    [tr('Interval'), c.ivl ? dueLabel(0, c.ivl) : '—'],
+    [tr('Stability'), c.S != null ? dueLabel(0, Math.max(1, Math.round(c.S))) : '—'],
+    [tr('Difficulty'), c.D != null ? `${Math.round((c.D - 1) / 9 * 100)}%` : '—'],
+    [tr('Retrievability'), R != null ? `${Math.round(R * 100)}%` : '—'],
+    [tr('Ease'), c.ease ? `${Math.round(c.ease * 100)}%` : '—'],
+    [tr('Reviews'), String(c.reps || 0)],
+    [tr('Lapses'), String(c.lapses || 0)],
+    [tr('Card'), `${shownName(type.name)} · ${type.cloze ? tr('Cloze {0}', c.ord + 1) : shownName(type.templates[c.ord]?.name || '')}`],
+    [tr('Deck'), deckPath(c.deck)],
   ];
   let layer;
   const done = () => layer.close();
   layer = openLayer('ask', h('div', { class: 'ask-card card-info' },
-    h('p', { class: 'ask-title display' }, plain(renderCard(type, n || { fields: {}, tags: [] }, c.ord).front).slice(0, 80) || 'Card info'),
+    h('p', { class: 'ask-title display' }, plain(renderCard(type, n || { fields: {}, tags: [] }, c.ord).front).slice(0, 80) || tr('Card info')),
     h('dl', { class: 'info-grid' }, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     log.length ? h('table', { class: 'info-log' },
-      h('thead', {}, h('tr', {}, ['Date', 'Answer', 'Interval'].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, [tr('Date'), tr('Answer'), tr('Interval')].map((t) => h('th', {}, t)))),
       h('tbody', {}, log.slice().reverse().slice(0, 50).map((r) => h('tr', {},
         h('td', {}, dateFmt(r.at)),
-        h('td', { class: `ans r${r.rating}` }, ['Again', 'Hard', 'Good', 'Easy'][r.rating - 1]),
+        h('td', { class: `ans r${r.rating}` }, [tr('Again'), tr('Hard'), tr('Good'), tr('Easy')][r.rating - 1]),
         h('td', {}, r.ivl ? dueLabel(0, r.ivl) : '—'))))) : null,
-    h('div', { class: 'ask-actions' }, h('button', { type: 'button', class: 'ask-btn primary', onclick: done }, 'Close'))),
+    h('div', { class: 'ask-actions' }, h('button', { type: 'button', class: 'ask-btn primary', onclick: done }, tr('Close')))),
   { onBackdrop: done });
 }
 

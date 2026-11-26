@@ -3,7 +3,7 @@
 // Screenshots go to tests/out/audit/. Run after tests/start.sh: node tests/audit.js
 const fs = require('fs');
 const path = require('path');
-const { browser, phone, inApp, filmProject, chooseMode, check, wait, done } = require('./helpers');
+const { T, browser, phone, inApp, filmProject, chooseMode, check, wait, done } = require('./helpers');
 
 const OUT = path.join(__dirname, 'out', 'audit');
 fs.mkdirSync(OUT, { recursive: true });
@@ -26,11 +26,26 @@ async function inspect(p, name, issues) {
       const r = el.getBoundingClientRect();
       if (r.width < 28 || r.height < 28) out.small.push(`${label(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
     }
-    return { wide: [...new Set(out.wide)].slice(0, 8), small: [...new Set(out.small)].slice(0, 8) };
+    // In another language: visible words still in English (a missed translation).
+    out.english = [];
+    if (document.documentElement.lang !== 'en') {
+      const texts = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement;
+        if (!el || !visible(el) || el.closest('[hidden], .rv-card, .bubble, .field-edit, textarea, .org-main b, .deck-name, .todo-title, .event, .chip-ev, .chip-due, .dday-title, .nt-code')) continue;
+        texts.push(n.nodeValue);
+      }
+      for (const el of document.querySelectorAll('[aria-label], [placeholder]')) if (visible(el)) texts.push(el.getAttribute('aria-label') || '', el.getAttribute('placeholder') || '');
+      const OK = /^(D-Day|YouTube|Anki|FSRS|SM-2|km|Supabase|iPhone|Android|ID|OK|MCAT|Planner|deck|tag|is|due|prop|lapses|card|note|Front|Back|Text|Cloze|INT|EXT|App|Instagram|Google|Apple|Maps|Naver|Kakao|Default|Biology|French|Languages|Night|Bus|Basic|Film|Study)$/i;
+      for (const t of texts) for (const w of t.match(/[A-Za-z]{3,}/g) || []) if (!OK.test(w)) out.english.push(w);
+    }
+    return { wide: [...new Set(out.wide)].slice(0, 8), small: [...new Set(out.small)].slice(0, 8), english: [...new Set(out.english)].slice(0, 12) };
   });
   await p.screenshot({ path: path.join(OUT, `${name}.png`) });
   if (found.wide.length) issues.push(`${name}: wider than screen → ${found.wide.join(', ')}`);
   if (found.small.length) issues.push(`${name}: small tap targets → ${found.small.join(', ')}`);
+  if (found.english.length) issues.push(`${name}: still English → ${found.english.join(', ')}`);
 }
 
 (async () => {
@@ -63,18 +78,18 @@ async function inspect(p, name, issues) {
     await p.click('.tab[data-view=dday]'); await shot('dday');
     await p.click('.tab[data-view=chat]'); await shot('chat-list');
     await p.click('.chat-row >> nth=0').catch(() => {}); await shot('chat-open');
-    await p.click('button[aria-label="Back to chats"]').catch(() => {});
+    await p.click(`button[aria-label="${T('Back to chats')}"]`).catch(() => {});
     await p.click('.tab[data-view=settings]'); await shot('settings');
     await p.click('.tab[data-view=calendar]'); await wait(300);
     await filmProject(p, theme === 'light' ? 'Vadiemens' : 'Night bus');
     await shot('film-calendar');
     await p.click('.tab[data-view=write]');
-    for (const s of ['Theme', 'Characters', 'Plot', 'Script']) { await p.click(`.write-tabs button:has-text("${s}")`); await shot(`write-${s.toLowerCase()}`); }
+    for (const s of ['Theme', 'Characters', 'Plot', 'Script']) { await p.click(`.write-tabs button:has-text("${T(s)}")`); await shot(`write-${s.toLowerCase()}`); }
     await p.click('.tab[data-view=organize]');
-    for (const s of ['Supplies', 'Locations', 'Cast', 'Budget', 'Shoot']) { await p.click(`.org-tabs button:has-text("${s}")`); await shot(`organize-${s.toLowerCase()}`); }
-    await p.click('#view-organize button.page-add'); await shot('organize-shoot-sheet'); await p.click('#org-sheet button[aria-label=Cancel]');
+    for (const s of ['Supplies', 'Locations', 'Cast', 'Budget', 'Shoot']) { await p.click(`.org-tabs button:has-text("${T(s)}")`); await shot(`organize-${s.toLowerCase()}`); }
+    await p.click('#view-organize button.page-add'); await shot('organize-shoot-sheet'); await p.click(`#org-sheet button[aria-label="${T('Cancel')}"]`);
     await p.click('.tab[data-view=preview]'); await shot('preview-concept');
-    await p.click('.pv-tabs button:has-text("Result")'); await shot('preview-result');
+    await p.click(`.pv-tabs button:has-text("${T('Result')}")`); await shot('preview-result');
     await p.click('.tab[data-view=chat]'); await shot('film-chat');
     // Study mode (with an imported Anki deck: images, cloze, subdecks)
     await p.click('.tab[data-view=calendar]'); await wait(300);
@@ -83,26 +98,26 @@ async function inspect(p, name, issues) {
     await p.setInputFiles('#apkg-input', path.join(__dirname, 'db', 'new-format.apkg')); await wait(2000);
     await p.click('.layer .ask-btn.primary').catch(() => {}); await wait(300);
     await shot('study-decks');
-    await p.click('.deck-name:has-text("MCAT")'); await shot('study-overview');
+    await p.click(`.deck-name:has-text("${T('MCAT')}")`); await shot('study-overview');
     await p.click('.study-now'); await shot('study-front');
     await p.click('.rv-show'); await shot('study-back');
-    await p.click('.rv-tools [aria-label="Card menu"]'); await p.click('.layer .menu-item:has-text("Card info")'); await shot('study-card-info');
+    await p.click(`.rv-tools [aria-label="${T('Card menu')}"]`); await p.click(`.layer .menu-item:has-text("${T('Card info')}")`); await shot('study-card-info');
     await p.click('.layer .ask-btn.primary'); await wait(200);
     await p.keyboard.press('Escape'); await wait(300);
-    await p.click('.ov-actions .pill:has-text("Options")'); await shot('study-options'); await p.click('#study-sheet [aria-label=Cancel]'); await wait(300);
-    await p.click('.ov-actions .pill:has-text("Add")'); await shot('study-add');
-    await p.click('#study-sheet [aria-label="Note types"]'); await shot('study-note-type');
+    await p.click(`.ov-actions .pill:has-text("${T('Options')}")`); await shot('study-options'); await p.click(`#study-sheet [aria-label="${T('Cancel')}"]`); await wait(300);
+    await p.click(`.ov-actions .pill:has-text("${T('Add')}")`); await shot('study-add');
+    await p.click(`#study-sheet [aria-label="${T('Note types')}"]`); await shot('study-note-type');
     await p.locator('#nt-sheet ul.nt-list:last-of-type .nt-row').first().click(); await shot('study-template');
     await p.locator('#nt-sheet .sheet-head .icon-btn').first().click(); await wait(300);
-    await p.click('#nt-sheet [aria-label="Note types"]'); await shot('study-note-types');
-    await p.click('#nt-sheet [aria-label=Close]'); await wait(300);
-    await p.click('#study-sheet .field:has-text("Type") .select-btn'); await p.click('.layer .menu-item:has-text("Image Occlusion")'); await shot('study-add-io');
-    await p.click('#study-sheet [aria-label=Close]'); await wait(300);
+    await p.click(`#nt-sheet [aria-label="${T('Note types')}"]`); await shot('study-note-types');
+    await p.click(`#nt-sheet [aria-label="${T('Close')}"]`); await wait(300);
+    await p.click(`#study-sheet .field:has-text("${T('Type|note')}") .select-btn`); await p.click(`.layer .menu-item:has-text("${T('Image Occlusion')}")`); await shot('study-add-io');
+    await p.click(`#study-sheet [aria-label="${T('Close')}"]`); await wait(300);
     await p.click('.tab[data-view=browse]'); await shot('study-browse');
     await p.click('.tab[data-view=stats]'); await shot('study-stats');
     await p.click('.tab[data-view=decks]'); await wait(300);
     while (await p.locator('.back-btn').count()) { await p.click('.back-btn'); await wait(200); }
-    await p.click('.mode-btn'); await p.click('.layer .menu-item:has-text("Planner")'); await wait(1800);
+    await p.click('.mode-btn'); await p.click(`.layer .menu-item:has-text("${T('Planner')}")`); await wait(1800);
     check(`${theme}: no page errors`, !p.errors.length, p.errors.join('; '));
     check(`${theme}: no console errors`, !consoleErrors.length, consoleErrors.slice(0, 3).join('; '));
     await p.ctx.close();

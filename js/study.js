@@ -9,6 +9,7 @@ import { api, currentUser, isConfigured, onCloudChange } from './cloud.js';
 import { BUILTIN_TYPES, cardOrds, plain } from './cardtext.js';
 import { DEFAULT_PRESET, withDefaults, answer as schedule, dayOf, forget } from './srs.js';
 import { compileSearch } from './studysearch.js';
+import { tr, trn } from './i18n.js';
 
 const MODE_KEY = 'planner.study'; // '1' when this device is in study mode
 const DB_NAME = 'planner-study';
@@ -215,7 +216,7 @@ export function addDeck(name, parent = null) {
 }
 /** The deck new cards go to when none is chosen. */
 export function defaultDeck() {
-  return decks().find((d) => !d.filtered && !d.parent) || addDeck('Default');
+  return decks().find((d) => !d.filtered && !d.parent) || addDeck(tr('Default'));
 }
 export function deleteDeck(id) {
   const ids = deckIds(id);
@@ -265,6 +266,17 @@ export function deleteNotes(nids) {
 /* ---------- Note types: fields, card templates, styling ---------- */
 
 export const isBuiltinType = (id) => BUILTIN_TYPES.some((b) => b.id === id);
+// Built-in names are stored in English (notes keep them as field keys, like Anki); they're
+// only shown in the app's language.
+const SHOWN = {
+  Basic: tr('Basic'), 'Basic (and reversed card)': tr('Basic (and reversed card)'),
+  'Basic (optional reversed card)': tr('Basic (optional reversed card)'), 'Basic (type in the answer)': tr('Basic (type in the answer)'),
+  Cloze: tr('Cloze'), 'Image Occlusion': tr('Image Occlusion'), 'Card 1': tr('Card 1'), 'Card 2': tr('Card 2'),
+  Front: tr('Front'), Back: tr('Back'), 'Add Reverse': tr('Add Reverse'), Text: tr('Text'), 'Back Extra': tr('Back Extra'),
+  Occlusion: tr('Occlusion'), Image: tr('Image'), Header: tr('Header'), Comments: tr('Comments'), Default: tr('Default'),
+};
+/** A note type's / field's / card type's name as shown (built-in names translated). */
+export const shownName = (name) => SHOWN[name] ?? name;
 export const notesOfType = (tid) => notes().filter((n) => n.type === tid);
 /** A copy of a note type to edit (built-in ones share their arrays with the app). */
 export const editableType = (id) => JSON.parse(JSON.stringify(noteType(id)));
@@ -307,10 +319,10 @@ const RESERVED = new Set(['FrontSide', 'Tags', 'Deck', 'Subdeck', 'Type', 'Card'
 /** Why a field name can't be used ('' when it can). */
 export function fieldNameProblem(type, name, except = null) {
   const v = name.trim();
-  if (!v) return 'Type a name.';
-  if (/[:{}"]/.test(v) || /^[#^/]/.test(v)) return 'Names can’t use : { } " or start with # ^ /.';
-  if (RESERVED.has(v)) return `“${v}” is used by the templates themselves.`;
-  if (type.fields.some((f) => f !== except && f.toLowerCase() === v.toLowerCase())) return 'Another field has that name.';
+  if (!v) return tr('Type a name.');
+  if (/[:{}"]/.test(v) || /^[#^/]/.test(v)) return tr('Names can’t use : { } " or start with # ^ /.');
+  if (RESERVED.has(v)) return tr('“{0}” is used by the templates themselves.', v);
+  if (type.fields.some((f) => f !== except && f.toLowerCase() === v.toLowerCase())) return tr('Another field has that name.');
   return '';
 }
 

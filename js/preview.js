@@ -10,9 +10,10 @@ import { cur, save, uid } from './store.js';
 import { ask, tell, askText } from './ui.js';
 import { currentProject, filmStatus, needsSetup } from './film.js';
 import { uploadFile, signFiles, removeFiles, onCloudChange, currentUser } from './cloud.js';
+import { tr, trn } from './i18n.js';
 
 const BUCKET = 'concepts';
-const SECTIONS = [['concept', 'Concept'], ['result', 'Result']];
+const SECTIONS = [['concept', tr('Concept')], ['result', tr('Result')]];
 let section = localStorage.getItem('planner.previewsection') === 'result' ? 'result' : 'concept';
 let root = null;
 let shownSig = '';
@@ -73,7 +74,7 @@ function loadImage(file) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => resolve({ img, url });
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file isn’t an image the phone can open.')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tr('That file isn’t an image the phone can open.'))); };
     img.src = url;
   });
 }
@@ -86,7 +87,7 @@ function shrink(img, max, quality) {
   ctx.fillStyle = '#fff'; // transparent drawings get a white page, not black
   ctx.fillRect(0, 0, w, ht);
   ctx.drawImage(img, 0, 0, w, ht);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Couldn’t read that image.'))), 'image/jpeg', quality));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr('Couldn’t read that image.')))), 'image/jpeg', quality));
 }
 
 const picker = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
@@ -126,14 +127,14 @@ async function addImage(file) {
   } catch (e) {
     uploading = uploading.filter((t) => t !== tile);
     redraw();
-    tell('Couldn’t add the image', /bucket/i.test(e.message || '') ? 'Run the Preview setup step in Supabase first.' : e.message);
+    tell(tr('Couldn’t add the image'), /bucket/i.test(e.message || '') ? tr('Run the Preview setup step in Supabase first.') : e.message);
   } finally {
     if (tile.url) URL.revokeObjectURL(tile.url);
   }
 }
 
 async function removeConcept(item) {
-  if (!await ask({ title: 'Delete this image?', message: 'It’s removed for everyone in the project.', ok: 'Delete', danger: true })) return false;
+  if (!await ask({ title: tr('Delete this image?'), message: tr('It’s removed for everyone in the project.'), ok: tr('Delete'), danger: true })) return false;
   cur().org.concept = cur().org.concept.filter((x) => x !== item);
   save();
   removeFiles(BUCKET, [item.path, item.thumb].filter(Boolean)).catch(() => {});
@@ -142,7 +143,7 @@ async function removeConcept(item) {
 
 /* ---------- Full-screen viewer (swipe sideways = next, down = close) ---------- */
 
-const viewer = h('dialog', { class: 'pv-viewer', 'aria-label': 'Concept image' });
+const viewer = h('dialog', { class: 'pv-viewer', 'aria-label': tr('Concept image') });
 document.body.append(viewer);
 let viewing = null; // id of the image shown
 
@@ -167,21 +168,21 @@ function drawViewer(dir = 0) {
   const small = imageFor(item.thumb).src;
   const stage = h('div', { class: `pv-stage${dir ? (dir > 0 ? ' from-right' : ' from-left') : ''}` },
     small ? h('img', { class: 'pv-full pv-under', src: small, alt: '', draggable: 'false' }) : null, full);
-  const caption = h('button', { type: 'button', class: `pv-caption${item.caption ? '' : ' empty'}`, onclick: editCaption }, item.caption || 'Add caption');
+  const caption = h('button', { type: 'button', class: `pv-caption${item.caption ? '' : ' empty'}`, onclick: editCaption }, item.caption || tr('Add caption'));
   async function editCaption() {
-    const v = await askText({ title: 'Caption', value: item.caption || '', placeholder: 'Scene 3 — the bus stop at dawn', ok: 'Save' });
+    const v = await askText({ title: tr('Caption'), value: item.caption || '', placeholder: tr('Scene 3 — the bus stop at dawn'), ok: tr('Save') });
     if (v === null) return;
     item.caption = v.trim();
     save();
   }
   viewer.replaceChildren(
     h('div', { class: 'pv-bar' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: closeViewer }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Close'), onclick: closeViewer }, icon(ICONS.close)),
       h('span', { class: 'pv-move' },
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Move earlier', disabled: i === 0, onclick: () => move(-1) }, icon(ICONS.left)),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Move earlier'), disabled: i === 0, onclick: () => move(-1) }, icon(ICONS.left)),
         h('span', { class: 'pv-count' }, `${i + 1} / ${list.length}`),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Move later', disabled: i === list.length - 1, onclick: () => move(1) }, icon(ICONS.right))),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete image', onclick: async () => { if (await removeConcept(item)) closeViewer(); } }, icon(ICONS.trash))),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Move later'), disabled: i === list.length - 1, onclick: () => move(1) }, icon(ICONS.right))),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Delete image'), onclick: async () => { if (await removeConcept(item)) closeViewer(); } }, icon(ICONS.trash))),
     stage,
     h('div', { class: 'pv-foot' }, caption));
   swipe(stage, list, i);
@@ -259,14 +260,14 @@ const resultItem = () => org('result').find((x) => x.id === 'result') || null;
 
 async function setResult() {
   const cur0 = resultItem();
-  let message = 'Paste the YouTube link of the finished film.';
+  let message = tr('Paste the YouTube link of the finished film.');
   let value = cur0?.url || '';
   for (;;) {
-    const v = await askText({ title: 'Result', message, value, placeholder: 'https://youtu.be/…', inputmode: 'url', ok: 'Save' });
+    const v = await askText({ title: tr('Result'), message, value, placeholder: 'https://youtu.be/…', inputmode: 'url', ok: tr('Save') });
     if (v === null) return;
-    if (!v.trim()) { message = 'Paste a YouTube link.'; continue; }
+    if (!v.trim()) { message = tr('Paste a YouTube link.'); continue; }
     const yt = parseYouTube(v);
-    if (!yt) { message = 'That doesn’t look like a YouTube link.'; value = v; continue; }
+    if (!yt) { message = tr('That doesn’t look like a YouTube link.'); value = v; continue; }
     const item = resultItem();
     const next = { url: v.trim(), video: yt.id, start: yt.start, set: Date.now() };
     if (item) Object.assign(item, next);
@@ -278,7 +279,7 @@ async function setResult() {
 }
 
 async function clearResult() {
-  if (!await ask({ title: 'Remove the result video?', message: 'Only the link is removed — the video stays on YouTube.', ok: 'Remove', danger: true })) return;
+  if (!await ask({ title: tr('Remove the result video?'), message: tr('Only the link is removed — the video stays on YouTube.'), ok: tr('Remove'), danger: true })) return;
   cur().org.result = cur().org.result.filter((x) => x.id !== 'result');
   playing = false;
   save();
@@ -300,26 +301,26 @@ function resultView() {
     return h('div', { class: 'pv-result' },
       h('button', { type: 'button', class: 'pv-player pv-empty', onclick: setResult },
         h('span', { class: 'pv-play' }, icon(ICONS.play)),
-        h('span', {}, 'Add YouTube link')));
+        h('span', {}, tr('Add YouTube link'))));
   }
   const box = h('div', { class: 'pv-player' });
   const play = () => {
     playing = true;
     const src = `https://www.youtube-nocookie.com/embed/${r.video}?autoplay=1&playsinline=1&rel=0${r.start ? `&start=${r.start}` : ''}`;
     box.replaceChildren(h('iframe', {
-      src, title: 'Result video', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin',
+      src, title: tr('Result video'), allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin',
     }));
   };
   if (playing) play();
   else {
-    box.append(thumbFor(r.video), h('button', { type: 'button', class: 'pv-play-btn', 'aria-label': 'Play', onclick: play }, h('span', { class: 'pv-play' }, icon(ICONS.play))));
+    box.append(thumbFor(r.video), h('button', { type: 'button', class: 'pv-play-btn', 'aria-label': tr('Play'), onclick: play }, h('span', { class: 'pv-play' }, icon(ICONS.play))));
   }
   return h('div', { class: 'pv-result' }, box,
     h('div', { class: 'pv-result-tools' },
-      h('a', { class: 'pv-yt', href: `https://www.youtube.com/watch?v=${r.video}${r.start ? `&t=${r.start}s` : ''}`, target: '_blank', rel: 'noopener' }, icon(ICONS.link), 'YouTube'),
+      h('a', { class: 'pv-yt', href: `https://www.youtube.com/watch?v=${r.video}${r.start ? `&t=${r.start}s` : ''}`, target: '_blank', rel: 'noopener' }, icon(ICONS.link), tr('YouTube')),
       h('span', { class: 'spacer' }),
-      h('button', { type: 'button', class: 'pill', onclick: setResult }, 'Change'),
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remove video', onclick: clearResult }, icon(ICONS.trash))));
+      h('button', { type: 'button', class: 'pill', onclick: setResult }, tr('Change')),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Remove video'), onclick: clearResult }, icon(ICONS.trash))));
 }
 
 /* ---------- Concept grid ---------- */
@@ -329,13 +330,13 @@ function conceptView() {
   if (!list.length && !uploading.length) {
     return h('div', { class: 'pv-body' },
       h('button', { type: 'button', class: 'pv-add-empty', onclick: () => picker.click() },
-        icon(ICONS.plus), h('span', {}, 'Add concept art, storyboards or reference shots')));
+        icon(ICONS.plus), h('span', {}, tr('Add concept art, storyboards or reference shots'))));
   }
   return h('div', { class: 'pv-body' }, h('div', { class: 'pv-grid' },
-    list.map((x) => h('button', { type: 'button', class: 'pv-tile', 'aria-label': x.caption || 'Concept image', onclick: () => openViewer(x.id) },
+    list.map((x) => h('button', { type: 'button', class: 'pv-tile', 'aria-label': x.caption || tr('Concept image'), onclick: () => openViewer(x.id) },
       h('span', { class: 'pv-frame' }, imageFor(x.thumb)),
       x.caption ? h('span', { class: 'pv-cap' }, x.caption) : null)),
-    uploading.map((t) => h('div', { class: 'pv-tile loading', 'aria-label': 'Uploading' },
+    uploading.map((t) => h('div', { class: 'pv-tile loading', 'aria-label': tr('Uploading') },
       h('span', { class: 'pv-frame' }, t.url ? h('img', { src: t.url, alt: '' }) : null, h('span', { class: 'pv-spin' }))))));
 }
 
@@ -353,8 +354,8 @@ export function renderPreview(el) {
   if (!p || !cur().org) {
     shownSig = '';
     playing = false;
-    el.replaceChildren(h('div', { class: 'settings preview-page' }, h('h1', { class: 'display' }, 'Preview'),
-      h('p', { class: 'set-note' }, filmStatus() === 'missing' ? 'Film mode isn’t set up yet.' : 'Choose or create a project: tap the slate on the Calendar.')));
+    el.replaceChildren(h('div', { class: 'settings preview-page' }, h('h1', { class: 'display' }, tr('Preview')),
+      h('p', { class: 'set-note' }, filmStatus() === 'missing' ? tr('Film mode isn’t set up yet.') : tr('Choose or create a project: tap the slate on the Calendar.'))));
     return;
   }
   // Skip redraws that change nothing here (a refresh would otherwise restart a playing video).
@@ -367,7 +368,7 @@ export function renderPreview(el) {
     h('div', { class: 'page-sticky' },
       h('div', { class: 'page-head' },
         h('h1', { class: 'display org-project' }, p.name),
-        section === 'concept' ? h('button', { class: 'icon-btn page-add', 'aria-label': 'Add images', onclick: () => picker.click() }, icon(ICONS.plus)) : null),
+        section === 'concept' ? h('button', { class: 'icon-btn page-add', 'aria-label': tr('Add images'), onclick: () => picker.click() }, icon(ICONS.plus)) : null),
       h('div', { class: 'segmented pv-tabs', role: 'radiogroup' }, SECTIONS.map(([k, label]) => h('button', {
         type: 'button', role: 'radio', 'aria-checked': String(k === section),
         onclick: () => {
@@ -378,7 +379,7 @@ export function renderPreview(el) {
           renderPreview(el);
         },
       }, label)))),
-    needsSetup(['concept', 'result']) ? h('p', { class: 'write-banner' }, 'Not saved to the project yet: run the Preview setup step in Supabase.') : null,
+    needsSetup(['concept', 'result']) ? h('p', { class: 'write-banner' }, tr('Not saved to the project yet: run the Preview setup step in Supabase.')) : null,
     section === 'concept' ? conceptView() : resultView()));
   const page = el.querySelector('.preview-page');
   if (page && prevScroll) page.scrollTop = prevScroll;

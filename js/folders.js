@@ -3,32 +3,33 @@ import { h, icon, ICONS } from './util.js';
 import { cur, save, ensureCategoryPath, deleteCategory, folderHome } from './store.js';
 import { ask } from './ui.js';
 import { shareField } from './people.js';
+import { tr, trn } from './i18n.js';
 
 const dialog = document.getElementById('folder-sheet');
 
 // null = default thin gray underline.
 // Two rows of 10, ordered around the color wheel. Keep existing values (folders store them).
 export const FOLDER_COLORS = [
-  [null, 'Gray'],
-  ['var(--fg)', 'Black'], // follows the theme, so it's white in dark mode
-  ['#78716c', 'Stone'],
-  ['#92400e', 'Brown'],
-  ['#b91c1c', 'Crimson'],
-  ['#e11d48', 'Red'],
-  ['#fb7185', 'Coral'],
-  ['#ea580c', 'Orange'],
-  ['#f59e0b', 'Amber'],
-  ['#ca8a04', 'Yellow'],
-  ['#84cc16', 'Lime'],
-  ['#16a34a', 'Green'],
-  ['#047857', 'Forest'],
-  ['#0d9488', 'Teal'],
-  ['#0891b2', 'Cyan'],
-  ['#0ea5e9', 'Sky'],
-  ['#2563eb', 'Blue'],
-  ['#4f46e5', 'Indigo'],
-  ['#7c3aed', 'Purple'],
-  ['#db2777', 'Pink'],
+  [null, tr('Gray')],
+  ['var(--fg)', tr('Black')], // follows the theme, so it's white in dark mode
+  ['#78716c', tr('Stone')],
+  ['#92400e', tr('Brown')],
+  ['#b91c1c', tr('Crimson')],
+  ['#e11d48', tr('Red')],
+  ['#fb7185', tr('Coral')],
+  ['#ea580c', tr('Orange')],
+  ['#f59e0b', tr('Amber')],
+  ['#ca8a04', tr('Yellow')],
+  ['#84cc16', tr('Lime')],
+  ['#16a34a', tr('Green')],
+  ['#047857', tr('Forest')],
+  ['#0d9488', tr('Teal')],
+  ['#0891b2', tr('Cyan')],
+  ['#0ea5e9', tr('Sky')],
+  ['#2563eb', tr('Blue')],
+  ['#4f46e5', tr('Indigo')],
+  ['#7c3aed', tr('Purple')],
+  ['#db2777', tr('Pink')],
 ];
 
 /**
@@ -42,10 +43,10 @@ export function openFolderSheet({ cat = null, parent = null, section = null, onD
 
   const name = h('input', {
     type: 'text', maxlength: '40', value: cat ? cat.name : '', autocomplete: 'off', enterkeyhint: 'done',
-    placeholder: 'Folder name', 'aria-label': 'Folder name',
+    placeholder: tr('Folder name'), 'aria-label': tr('Folder name'),
   });
 
-  const swatches = h('div', { class: 'swatches folder-colors', role: 'radiogroup', 'aria-label': 'Underline color' });
+  const swatches = h('div', { class: 'swatches folder-colors', role: 'radiogroup', 'aria-label': tr('Underline color') });
   const paint = () => swatches.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.c || null) === color)));
   for (const [c, label] of FOLDER_COLORS) {
     swatches.append(h('button', {
@@ -83,7 +84,7 @@ export function openFolderSheet({ cat = null, parent = null, section = null, onD
   };
 
   const remove = async () => {
-    if (!await ask({ title: `Delete folder “${cat.name}”?`, message: 'Its to-dos move up a level.', ok: 'Delete', danger: true })) return;
+    if (!await ask({ title: tr('Delete folder “{0}”?', cat.name), message: tr('Its to-dos move up a level.'), ok: tr('Delete'), danger: true })) return;
     finished = true;
     close();
     deleteCategory(cat.id);
@@ -98,12 +99,12 @@ export function openFolderSheet({ cat = null, parent = null, section = null, onD
   dialog.replaceChildren(h('form', { novalidate: true, onsubmit: submit },
     h('div', { class: 'grabber' }),
     h('div', { class: 'sheet-head' },
-      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Cancel', onclick: close }, icon(ICONS.close)),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Cancel'), onclick: close }, icon(ICONS.close)),
       h('span', { class: 'spacer' }),
-      cat ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete folder', onclick: remove }, icon(ICONS.trash)) : null,
-      cat && onSubfolder ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'New folder inside', onclick: subfolder }, icon(ICONS.folderPlus)) : null,
+      cat ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('Delete folder'), onclick: remove }, icon(ICONS.trash)) : null,
+      cat && onSubfolder ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': tr('New folder inside'), onclick: subfolder }, icon(ICONS.folderPlus)) : null,
       h('span', { class: 'spacer' }),
-      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': 'Save' }, icon(ICONS.check))),
+      h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
     h('div', { class: 'title-row' }, name),
     swatches,
     share ? h('div', { class: 'fields' }, share.el) : null));

@@ -11,6 +11,7 @@ import { api, currentUser, isConfigured, onCloudChange, removeFiles } from './cl
 import { useLists, uid } from './store.js';
 import { createGroup, addMembers, removeMember, leaveChat, renameGroup } from './chat.js';
 import { addNoteSource, notifySocial, loadProfiles, displayName } from './social.js';
+import { tr, trn } from './i18n.js';
 
 const MODE_KEY = 'planner.film';      // { on, project } on this device
 const CACHE_KEY = 'planner.filmdata'; // per user, removed on sign-out
@@ -49,7 +50,7 @@ export const filmOn = () => mode.on;
 export const filmStatus = () => status;
 const me = () => currentUser()?.id;
 export const myId = me;
-export const nameOf = (id) => displayName(id, 'Someone'); // nickname, else @ID
+export const nameOf = (id) => displayName(id, tr('Someone')); // nickname, else @ID
 
 const rest = (path, opts = {}) => api(`/rest/v1/${path}`, { auth: true, ...opts });
 const isMissing = (e) => e.status === 404 || e.code === 'PGRST205' || e.code === '42P01';
@@ -293,7 +294,7 @@ async function loadDocs(pid) {
 /* ---------- Create / invite / leave ---------- */
 
 export async function createProject(name) {
-  const clean = name.trim().slice(0, 80) || 'Untitled';
+  const clean = name.trim().slice(0, 80) || tr('Untitled');
   const [p] = await rest('projects', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { name: clean } });
   await rest('project_members', { method: 'POST', body: { project_id: p.id, user_id: me() } });
   await rest('project_docs', { method: 'POST', body: SECTIONS.map((section) => ({ project_id: p.id, section, body: {} })) });
@@ -405,7 +406,7 @@ addNoteSource(() => {
     .filter((m) => m.user_id === u && m.added_by !== u)
     .map((m) => ({
       key: `film:${pid}`, at: m.joined_at,
-      text: `${nameOf(m.added_by)} added you to the film project “${data.projects[pid]?.name || ''}”. Long-press the logo to open it.`,
+      text: tr('{0} added you to the film project “{1}”. Long-press the logo to open it.', nameOf(m.added_by), data.projects[pid]?.name || ''),
     })));
 });
 

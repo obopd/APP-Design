@@ -1,4 +1,5 @@
 // Small DOM + date helpers shared by every module.
+import { locale } from './i18n.js';
 
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -76,7 +77,7 @@ export const fromMinutes = (min) => `${pad(Math.floor(min / 60) % 24)}:${pad(min
 const fmtCache = new Map();
 export function fmt(options) {
   const k = JSON.stringify(options);
-  if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat(undefined, options));
+  if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat(locale, options));
   return fmtCache.get(k);
 }
 

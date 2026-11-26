@@ -2,7 +2,10 @@
 import { h, icon, ICONS, addDays, dateKey, parseKey, todayKey, fmt, formatTime } from './util.js';
 import { cur, eventsOn, todosOn, isDone, isRoutine, isStarred, hasDue } from './store.js';
 import { sharedTodosOn, sharedEventsOn, isSharedDone, sharedTodos } from './social.js';
+import { tr, trn } from './i18n.js';
 
+// A day's name for screen readers, in the app's language ("Tuesday, November 17, 2 items").
+const dayLabel = (d, n) => `${fmt({ weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(d)}${n ? `, ${trn(n, '1 item', '{0} items')}` : ''}`;
 let weekdayCache = null;
 const weekdayLabels = () => (weekdayCache ||= Array.from({ length: 7 }, (_, i) => fmt({ weekday: 'narrow' }).format(new Date(2023, 0, 1 + i))));
 
@@ -32,7 +35,7 @@ function dayCell(date, view, month, actions) {
 
   return h('button', {
     class: cls.join(' '),
-    'aria-label': date.toDateString() + (items.length ? `, ${items.length} items` : ''),
+    'aria-label': dayLabel(date, items.length),
     'aria-pressed': key === view.selected ? 'true' : 'false',
     onclick: () => actions.select(key),
   }, h('span', { class: 'num' }, String(date.getDate())), h('span', { class: 'dots' }, dots));
@@ -48,15 +51,15 @@ export function renderCalendar(root, view, actions) {
   const title = fmt({ month: 'long', year: 'numeric' }).format(cursor);
 
   const head = h('div', { class: 'cal-head' },
-    h('button', { class: 'icon-btn', 'aria-label': weekMode ? 'Previous week' : 'Previous month', onclick: () => actions.shift(-1) }, icon(ICONS.left)),
+    h('button', { class: 'icon-btn', 'aria-label': weekMode ? tr('Previous week') : tr('Previous month'), onclick: () => actions.shift(-1) }, icon(ICONS.left)),
     h('span', { class: 'cal-title-wrap' },
       h('button', {
         class: 'cal-title display',
-        'aria-label': weekMode ? `${title}, show whole month` : title,
+        'aria-label': weekMode ? tr('{0}, show whole month', title) : title,
         onclick: actions.showMonth,
       }, title),
       weekMode ? null : gridButton(null, actions)),
-    h('button', { class: 'icon-btn', 'aria-label': weekMode ? 'Next week' : 'Next month', onclick: () => actions.shift(1) }, icon(ICONS.right)),
+    h('button', { class: 'icon-btn', 'aria-label': weekMode ? tr('Next week') : tr('Next month'), onclick: () => actions.shift(1) }, icon(ICONS.right)),
   );
 
   const labels = weekdayLabels().map((l) => h('span', {}, l));
@@ -74,7 +77,7 @@ export function renderCalendar(root, view, actions) {
    Shows every event and every to-do with a due date (on its due date). */
 
 function gridButton(expand, actions) {
-  const label = expand === 'week' ? 'Show whole month expanded' : expand === 'month' ? 'Back to calendar' : 'Expand to week';
+  const label = expand === 'week' ? tr('Show whole month expanded') : expand === 'month' ? tr('Back to calendar') : tr('Expand to week');
   return h('button', {
     class: `icon-btn grid-btn${expand ? ' on' : ''}`, 'aria-label': label, 'aria-pressed': String(!!expand),
     'data-expand': expand || '', onclick: actions.toggleExpand,
@@ -122,7 +125,7 @@ export function renderExpanded(root, view, actions) {
       const items = agendaOn(key);
       return h('button', {
         class: `xw-row${key === today ? ' today' : ''}${d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''}`,
-        'aria-label': `${d.toDateString()}${items.length ? `, ${items.length} items` : ''}`,
+        'aria-label': dayLabel(d, items.length),
         onclick: () => actions.select(key),
       },
       h('span', { class: 'xw-date' },
@@ -144,7 +147,7 @@ export function renderExpanded(root, view, actions) {
         if (d.getMonth() !== month) cls.push('other');
         if (key === today) cls.push('today');
         return h('button', {
-          class: cls.join(' '), 'aria-label': `${d.toDateString()}${items.length ? `, ${items.length} items` : ''}`,
+          class: cls.join(' '), 'aria-label': dayLabel(d, items.length),
           onclick: () => actions.select(key),
         },
         h('span', { class: 'xm-num' }, String(d.getDate())),
@@ -156,11 +159,11 @@ export function renderExpanded(root, view, actions) {
 
   root.replaceChildren(
     h('div', { class: 'cal-head' },
-      h('button', { class: 'icon-btn', 'aria-label': expand === 'week' ? 'Previous week' : 'Previous month', onclick: () => actions.shift(-1) }, icon(ICONS.left)),
+      h('button', { class: 'icon-btn', 'aria-label': expand === 'week' ? tr('Previous week') : tr('Previous month'), onclick: () => actions.shift(-1) }, icon(ICONS.left)),
       h('span', { class: 'cal-title-wrap' },
         h('span', { class: 'cal-title display' }, title),
         gridButton(expand, actions)),
-      h('button', { class: 'icon-btn', 'aria-label': expand === 'week' ? 'Next week' : 'Next month', onclick: () => actions.shift(1) }, icon(ICONS.right))),
+      h('button', { class: 'icon-btn', 'aria-label': expand === 'week' ? tr('Next week') : tr('Next month'), onclick: () => actions.shift(1) }, icon(ICONS.right))),
     body);
   root.dataset.expand = expand;
 }

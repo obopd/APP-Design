@@ -6,6 +6,7 @@
 import { addDays, dateKey, todayKey, toMinutes, formatTime } from './util.js';
 import { eventsOn, inFilm } from './store.js';
 import { serverHasAlert } from './push.js';
+import { tr, trn } from './i18n.js';
 
 let timers = [];
 const fired = new Set(JSON.parse(sessionStorage.getItem('planner.fired') || '[]'));
@@ -31,13 +32,13 @@ async function fire(event, key, showToast) {
   fired.add(id);
   sessionStorage.setItem('planner.fired', JSON.stringify([...fired]));
 
-  const when = event.allDay ? (key === todayKey() ? 'Today' : 'Tomorrow') : formatTime(event.start);
+  const when = event.allDay ? (key === todayKey() ? tr('Today') : tr('Tomorrow')) : formatTime(event.start);
   const body = `${when}${event.notes ? ` · ${event.notes}` : ''}`;
   // The server sends personal alerts it has received; anything else (offline edits, film
   // project alerts) is shown from here, so no alert is ever skipped.
   if (notificationsSupported() && Notification.permission === 'granted' && !(serverHasAlert(id) && !inFilm())) {
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(event.title, { body, tag: id, icon: 'icons/icon-192.png' });
+    reg.showNotification(event.title, { body, tag: id, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png' });
   }
   if (document.visibilityState === 'visible') showToast(event.title, body);
 }

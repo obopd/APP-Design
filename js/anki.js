@@ -10,6 +10,7 @@ import { dayOf, dayStart, DEFAULT_PRESET } from './srs.js';
 import { getItem, importBatch, decks as existingDecks, mediaHas, mediaPut } from './study.js';
 import { typeOf, uploadMedia } from './studymedia.js';
 import { mediaRefs, ioTemplates } from './cardtext.js';
+import { tr, trn } from './i18n.js';
 
 /* ---------- Zip (read straight from the File: only the parts needed) ---------- */
 
@@ -33,7 +34,7 @@ async function unzip(file) {
   for (let i = tail.length - 22; i >= 0; i -= 1) {
     if (tdv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('This isn’t an Anki package (.apkg).');
+  if (eocd < 0) throw new Error(tr('This isn’t an Anki package (.apkg).'));
   let count = tdv.getUint16(eocd + 10, true);
   let cdSize = tdv.getUint32(eocd + 12, true);
   let cd = tdv.getUint32(eocd + 16, true);
@@ -77,7 +78,7 @@ async function unzip(file) {
       const data = await slice(file, start, start + csize);
       if (method === 0) return data;
       if (method === 8) return inflate(data);
-      throw new Error('Unsupported zip compression.');
+      throw new Error(tr('Unsupported zip compression.'));
     };
     p += 46 + nameLen + extraLen + commentLen;
   }
@@ -88,7 +89,7 @@ async function unzip(file) {
 
 function sqlite(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  if (new TextDecoder().decode(u8.subarray(0, 15)) !== 'SQLite format 3') throw new Error('The package’s database couldn’t be read.');
+  if (new TextDecoder().decode(u8.subarray(0, 15)) !== 'SQLite format 3') throw new Error(tr('The package’s database couldn’t be read.'));
   let pageSize = dv.getUint16(16);
   if (pageSize === 1) pageSize = 65536;
   const usable = pageSize - u8[20];
@@ -233,10 +234,10 @@ export async function importApkg(file, { onProgress = () => {} } = {}) {
     bytes = zstdDecompress(await files['collection.anki21b']());
   } else if (files['collection.anki21'] || files['collection.anki2']) {
     bytes = await (files['collection.anki21'] || files['collection.anki2'])();
-  } else throw new Error('No Anki collection found in this file.');
+  } else throw new Error(tr('No Anki collection found in this file.'));
   const db = sqlite(bytes);
   const col = db.table('col')[0];
-  if (!col) throw new Error('The package’s database couldn’t be read.');
+  if (!col) throw new Error(tr('The package’s database couldn’t be read.'));
   const legacy = col.models && col.models !== '{}';
   const { models, decks: ankiDecks, dconf } = legacy
     ? { models: JSON.parse(col.models), decks: JSON.parse(col.decks || '{}'), dconf: JSON.parse(col.dconf || '{}') }
@@ -303,7 +304,7 @@ export async function importApkg(file, { onProgress = () => {} } = {}) {
   const deckFor = (did, odid) => {
     const key = odid && deckId[odid] ? odid : did;
     const fn = deckId[key] || deckId[Object.keys(deckId)[0]];
-    return fn ? fn() : ensureDeck('Imported', null);
+    return fn ? fn() : ensureDeck(tr('Imported'), null);
   };
 
   // Note types.
@@ -408,7 +409,7 @@ export async function importApkg(file, { onProgress = () => {} } = {}) {
   out.media = await importMedia(files, noteRows, models, zstdDecompress, onProgress);
   if (!out.notes && !out.cards && !out.skipped) {
     // Nothing usable came out: say what was found so it can be looked into.
-    throw new Error(`No cards could be read from this file (found ${noteRows.length} notes, ${cardRows.length} cards, ${Object.keys(models).length} note types).`);
+    throw new Error(tr('No cards could be read from this file (found {0} notes, {1} cards, {2} note types).', noteRows.length, cardRows.length, Object.keys(models).length));
   }
   await importBatch(items, fresh);
   return out;
@@ -499,7 +500,7 @@ const floats = (vals) => (vals || []).flatMap((v) => {
 
 // The same shapes the older JSON columns had, built from the newer tables.
 function modernSchema(db) {
-  if (!db.has('notetypes')) throw new Error('This Anki file’s format isn’t supported.');
+  if (!db.has('notetypes')) throw new Error(tr('This Anki file’s format isn’t supported.'));
   const fields = db.table('fields');
   const templates = db.table('templates');
   const models = {};

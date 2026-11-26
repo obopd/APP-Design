@@ -8,6 +8,7 @@
 // owner's app applies to its own to-do and then deletes.
 import { api, currentUser, isConfigured, onCloudChange } from './cloud.js';
 import { state, save, onChange, isRoutine, rollsOver, todoDate, occursOn, inFilm } from './store.js';
+import { tr, trn } from './i18n.js';
 
 const CACHE_KEY = 'planner.social';
 export const HANDLE_RE = /^[a-z0-9_.]{3,20}$/;
@@ -43,9 +44,9 @@ const me = () => currentUser()?.id;
 export const myNickname = () => data.myNick || '';
 export const handleOf = (id) => data.handles[id] || null;
 // People are shown by the nickname they chose; the ID (@handle) is only for finding friends.
-export const displayName = (id, fallback = 'Someone') =>
+export const displayName = (id, fallback = tr('Someone')) =>
   (data.nicks?.[id] || (data.handles[id] ? `@${data.handles[id]}` : fallback));
-export const nameOf = (id) => displayName(id, 'A friend');
+export const nameOf = (id) => displayName(id, tr('A friend'));
 
 // Friends with their state: requests to answer first, then friends, then requests I sent.
 const RANK = { received: 0, friend: 1, sent: 2 };
@@ -146,12 +147,12 @@ export const normalizeHandle = (text) => text.trim().replace(/^@/, '').toLowerCa
 /** Set or change my ID. Throws with a plain message if it's invalid or taken. */
 export async function setHandle(text) {
   const handle = normalizeHandle(text);
-  if (!HANDLE_RE.test(handle)) throw new Error('Use 3–20 letters, numbers, _ or .');
+  if (!HANDLE_RE.test(handle)) throw new Error(tr('Use 3–20 letters, numbers, _ or .'));
   try {
     if (data.me) await rest(`profiles?user_id=eq.${me()}`, { method: 'PATCH', body: { handle } });
     else await rest('profiles', { method: 'POST', body: { handle } });
   } catch (e) {
-    if (e.code === '23505' || e.status === 409) throw new Error(`@${handle} is taken. Try another.`);
+    if (e.code === '23505' || e.status === 409) throw new Error(tr('@{0} is taken. Try another.', handle));
     throw e;
   }
   data.me = handle;
@@ -163,11 +164,11 @@ export async function setHandle(text) {
 /** Set my nickname (what everyone sees). Needs an ID first (the profile row). */
 export async function setNickname(text) {
   const nickname = text.trim().replace(/\s+/g, ' ').slice(0, 30);
-  if (!data.me) throw new Error('Choose your ID first.');
+  if (!data.me) throw new Error(tr('Choose your ID first.'));
   try {
     await rest(`profiles?user_id=eq.${me()}`, { method: 'PATCH', body: { nickname: nickname || null } });
   } catch (e) {
-    if (noNickColumn(e)) { nickMissing = true; throw new Error('Nicknames aren’t set up yet (one Supabase step).'); }
+    if (noNickColumn(e)) { nickMissing = true; throw new Error(tr('Nicknames aren’t set up yet (one Supabase step).')); }
     throw e;
   }
   data.myNick = nickname;
@@ -179,14 +180,14 @@ export async function setNickname(text) {
 /** Send a friend request by ID (or accept theirs if they already asked). */
 export async function addFriend(text) {
   const handle = normalizeHandle(text);
-  if (!data.me) throw new Error('Choose your own ID first.');
-  if (!HANDLE_RE.test(handle)) throw new Error('That isn’t a valid ID.');
-  if (handle === data.me) throw new Error('That’s your own ID.');
+  if (!data.me) throw new Error(tr('Choose your own ID first.'));
+  if (!HANDLE_RE.test(handle)) throw new Error(tr('That isn’t a valid ID.'));
+  if (handle === data.me) throw new Error(tr('That’s your own ID.'));
   const [found] = await fetchProfiles(`handle=eq.${encodeURIComponent(handle)}`);
-  if (!found) throw new Error(`No one has the ID @${handle}.`);
+  if (!found) throw new Error(tr('No one has the ID @{0}.', handle));
   const existing = friends().find((f) => f.id === found.user_id);
-  if (existing?.state === 'friend') throw new Error(`You’re already friends with @${handle}.`);
-  if (existing?.state === 'sent') throw new Error(`You already asked @${handle}.`);
+  if (existing?.state === 'friend') throw new Error(tr('You’re already friends with @{0}.', handle));
+  if (existing?.state === 'sent') throw new Error(tr('You already asked @{0}.', handle));
   remember([found]);
   if (existing?.state === 'received') return acceptFriend(existing.rowId);
   await rest('friendships', { method: 'POST', body: { addressee: found.user_id } });
@@ -306,7 +307,7 @@ async function applyFriendChecks() {
     }
     changed = true;
     logNote(`check:${c.share_id}:${c.todo_id}:${c.day}:${c.updated_at}`,
-      `${nameOf(c.by_user)} ${c.done ? 'checked off' : 'unchecked'} “${todo.title}”`);
+      c.done ? tr('{0} checked off “{1}”', nameOf(c.by_user), todo.title) : tr('{0} unchecked “{1}”', nameOf(c.by_user), todo.title));
   }
   if (changed) save({ personal: true });
   await publishShares(); // so the friend sees the result before their check row goes away
@@ -373,7 +374,7 @@ export async function toggleShared(t, key) {
   } catch {
     delete pending[checkKey(t.shareId, t, key)];
     notify();
-    throw new Error('Couldn’t reach your friend’s planner. Check your connection.');
+    throw new Error(tr('Couldn’t reach your friend’s planner. Check your connection.'));
   }
 }
 
@@ -394,16 +395,16 @@ export function notifications() {
   const list = [];
   for (const f of data.friendships) {
     if (f.status === 'pending' && f.addressee === uid) {
-      list.push({ key: `req:${f.id}`, kind: 'request', rowId: f.id, text: `${nameOf(f.requester)} wants to be friends`, at: f.created_at });
+      list.push({ key: `req:${f.id}`, kind: 'request', rowId: f.id, text: tr('{0} wants to be friends', nameOf(f.requester)), at: f.created_at });
     } else if (f.status === 'accepted' && f.requester === uid) {
-      list.push({ key: `acc:${f.id}`, text: `${nameOf(f.addressee)} accepted your friend request`, at: f.created_at });
+      list.push({ key: `acc:${f.id}`, text: tr('{0} accepted your friend request', nameOf(f.addressee)), at: f.created_at });
     } else if (f.status === 'accepted') {
-      list.push({ key: `new:${f.id}`, text: `You and ${nameOf(f.requester)} are now friends`, at: f.created_at });
+      list.push({ key: `new:${f.id}`, text: tr('You and {0} are now friends', nameOf(f.requester)), at: f.created_at });
     }
   }
   for (const s of inbox()) {
-    const what = s.kind === 'folder' ? `the folder “${s.data.name}”` : `“${s.data.title}”`;
-    list.push({ key: `share:${s.id}`, text: `${nameOf(s.owner)} shared ${what} with you`, at: s.created_at });
+    const what = s.kind === 'folder' ? tr('the folder “{0}”', s.data.name) : `“${s.data.title}”`;
+    list.push({ key: `share:${s.id}`, text: tr('{0} shared {1} with you', nameOf(s.owner), what), at: s.created_at });
   }
   list.push(...data.log);
   noteSources.forEach((fn) => list.push(...fn()));

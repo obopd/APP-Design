@@ -9,6 +9,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { state, onChange, replaceAll, hasContent, clearData, storeItem } from './store.js';
 import { ask } from './ui.js';
+import { tr, trn } from './i18n.js';
 
 const AUTH_KEY = 'planner.auth';
 const TABLE = 'planner_data';
@@ -59,7 +60,7 @@ export async function api(path, { method = 'GET', body, auth = false, token = nu
     });
     text = await res.text();
   } catch (e) {
-    throw new Error(e.name === 'AbortError' ? 'No response. Check your connection.' : 'Could not connect. Check your connection.');
+    throw new Error(e.name === 'AbortError' ? tr('No response. Check your connection.') : tr('Could not connect. Check your connection.'));
   } finally {
     clearTimeout(timer);
   }
@@ -79,16 +80,16 @@ export async function api(path, { method = 'GET', body, auth = false, token = nu
 // Supabase Auth errors → plain messages. Match on error_code first (stable), then text.
 function friendly(code, msg, status) {
   const m = `${code} ${msg}`.toLowerCase();
-  if (m.includes('invalid_credentials') || m.includes('invalid login')) return 'Wrong email or password.';
-  if (m.includes('email_not_confirmed') || m.includes('email not confirmed')) return 'Please confirm your email first (check your inbox and spam).';
-  if (m.includes('user_already_exists') || m.includes('email_exists') || m.includes('already registered')) return 'That email already has an account. Sign in instead.';
-  if (m.includes('weak_password') || m.includes('password should')) return 'Password must be at least 6 characters.';
-  if (m.includes('email_address_invalid') || m.includes('invalid format') || m.includes('unable to validate email')) return 'That email address doesn’t look right.';
-  if (m.includes('signup_disabled') || m.includes('signups not allowed')) return 'New accounts are turned off right now.';
+  if (m.includes('invalid_credentials') || m.includes('invalid login')) return tr('Wrong email or password.');
+  if (m.includes('email_not_confirmed') || m.includes('email not confirmed')) return tr('Please confirm your email first (check your inbox and spam).');
+  if (m.includes('user_already_exists') || m.includes('email_exists') || m.includes('already registered')) return tr('That email already has an account. Sign in instead.');
+  if (m.includes('weak_password') || m.includes('password should')) return tr('Password must be at least 6 characters.');
+  if (m.includes('email_address_invalid') || m.includes('invalid format') || m.includes('unable to validate email')) return tr('That email address doesn’t look right.');
+  if (m.includes('signup_disabled') || m.includes('signups not allowed')) return tr('New accounts are turned off right now.');
   // The free email sender allows only a few emails per hour for the whole project.
-  if (m.includes('over_email_send_rate_limit') || m.includes('email rate limit')) return 'We can’t send emails right now (hourly limit reached). Please try again later.';
-  if (m.includes('over_request_rate_limit') || m.includes('rate limit') || status === 429) return 'Too many attempts. Please wait a few minutes and try again.';
-  if (status >= 500) return 'The server had a problem. Please try again in a moment.';
+  if (m.includes('over_email_send_rate_limit') || m.includes('email rate limit')) return tr('We can’t send emails right now (hourly limit reached). Please try again later.');
+  if (m.includes('over_request_rate_limit') || m.includes('rate limit') || status === 429) return tr('Too many attempts. Please wait a few minutes and try again.');
+  if (status >= 500) return tr('The server had a problem. Please try again in a moment.');
   return msg;
 }
 
@@ -123,7 +124,7 @@ function setSession(data, user = data.user) {
 export async function authToken() { return accessToken(); }
 
 async function accessToken() {
-  if (!session) throw new Error('Not signed in');
+  if (!session) throw new Error(tr('Not signed in'));
   if (session.expires_at - 60_000 < Date.now()) {
     try {
       const data = await api('/auth/v1/token?grant_type=refresh_token', {
@@ -153,7 +154,7 @@ export async function signUp(email, password) {
   // With "Confirm email" on, Supabase answers an already-registered email with a fake
   // user that has no identities (so it doesn't reveal who has accounts).
   if (data && Array.isArray(data.identities) && data.identities.length === 0) {
-    throw new Error('That email already has an account. Sign in instead (or use “Forgot password?”).');
+    throw new Error(tr('That email already has an account. Sign in instead (or use “Forgot password?”).'));
   }
   return 'confirm-email';
 }
@@ -333,9 +334,9 @@ async function afterSignIn() {
     } else if (!hasContent(remote.data)) {
       await pushLocal();
     } else if (await ask({
-      title: 'Which planner to keep?',
-      message: 'Your account already has saved data, and so does this phone.',
-      ok: 'Use account’s', cancel: 'Keep this phone’s',
+      title: tr('Which planner to keep?'),
+      message: tr('Your account already has saved data, and so does this phone.'),
+      ok: tr('Use account’s'), cancel: tr('Keep this phone’s'),
     })) {
       applyRemote(remote.data);
     } else {
