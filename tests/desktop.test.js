@@ -42,7 +42,7 @@ fs.mkdirSync(OUT, { recursive: true });
   check('Esc goes back to the month', await p.locator('#view-calendar.month-mode').count() === 1);
 
   // To-do: add with Enter, check off, edit, Esc closes without saving.
-  await p.locator('.cal-rows .row').nth(2).locator('button').nth(3).click(); await wait(1000);
+  await p.locator('.cal-rows button.today').click(); await wait(1000); // (a past day's open to-do would move on to today)
   await p.click('.todo-section:not(.routines) .section-add:not(.section-folder)'); await wait(400);
   check('the editor opens without the keyboard focus jumping in', await p.evaluate(() => !document.activeElement?.matches('#editor input[type=text]')));
   await p.click('#editor input[type=text]'); await p.keyboard.type('Desk test to-do'); await p.keyboard.press('Enter'); await wait(600);
@@ -73,8 +73,8 @@ fs.mkdirSync(OUT, { recursive: true });
   await p.mouse.move(div2.x + div2.width / 2, div2.y + 40); await p.mouse.down();
   await p.mouse.move(700, div2.y + 40, { steps: 10 }); await p.mouse.up(); await wait(500);
   check('…and dragging it back returns to the split', await p.evaluate(() => document.querySelector('.columns')?.dataset.layout === 'split'));
-  await p.locator('.cal-rows .row').nth(2).locator('button').nth(3).click(); await wait(400);
-  await p.locator('.cal-rows .row').nth(2).locator('button').nth(3).click(); await wait(1000);
+  await p.locator('.cal-rows button.today').click(); await wait(400);
+  await p.locator('.cal-rows button.today').click(); await wait(1000);
   await p.mouse.wheel(0, 400); await wait(300);
   const hour = p.locator('.hour').nth(14);
   await hour.click({ position: { x: 120, y: 20 } }).catch(() => {}); await wait(500);
