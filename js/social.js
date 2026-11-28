@@ -7,7 +7,7 @@
 // A friend can check a shared to-do off: that writes a `share_checks` row, which the
 // owner's app applies to its own to-do and then deletes.
 import { api, currentUser, isConfigured, onCloudChange } from './cloud.js';
-import { state, save, onChange, isRoutine, rollsOver, todoDate, occursOn, inFilm } from './store.js';
+import { state, save, onChange, isRoutine, rollsOver, todoDate, occursOn, inFilm, eventCovers } from './store.js';
 import { tr, trn } from './i18n.js';
 
 const CACHE_KEY = 'planner.social';
@@ -353,7 +353,7 @@ export function sharedTodosOn(key) {
 
 export const sharedEventsOn = (key) => (inFilm() ? [] : inbox()).filter((s) => s.kind === 'event')
   .map((s) => ({ ...s.data, shareId: s.id, owner: s.owner, shared: true }))
-  .filter((e) => occursOn(e, key));
+  .filter((e) => eventCovers(e, key));
 
 export function isSharedDone(t, key) {
   if (!isRoutine(t)) return !!t.done;

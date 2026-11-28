@@ -1,6 +1,6 @@
 // App data lives in localStorage on the device. When signed in, js/cloud.js also
 // backs the whole state up to the user's Supabase account and syncs it.
-import { parseKey, daysBetween, todayKey } from './util.js';
+import { parseKey, daysBetween, todayKey, addDays, dateKey } from './util.js';
 import { snack } from './ui.js';
 import { tr, trn } from './i18n.js';
 
@@ -232,7 +232,33 @@ function untangleChoices(data) {
 
 const byTime = (a, b) => (a.allDay === b.allDay ? (a.start || '').localeCompare(b.start || '') : a.allDay ? -1 : 1);
 
-export const eventsOn = (key) => cur().events.filter((e) => occursOn(e, key)).sort(byTime);
+/* ---------- Events over several days ---------- */
+// event.endDate (optional): the last day of an event that runs over days (date … endDate).
+// A timed one starts at `start` on its first day and ends at `end` on its last.
+export const spanOf = (e) => (e.endDate && e.endDate > e.date ? Math.min(daysBetween(e.date, e.endDate), 366) : 0);
+/** The day an occurrence that covers `key` started (repeats included), or null. */
+export function spanStartOn(e, key) {
+  for (let k = 0, n = spanOf(e); k <= n; k += 1) {
+    const s = k ? dateKey(addDays(parseKey(key), -k)) : key;
+    if (occursOn(e, s)) return s;
+  }
+  return null;
+}
+export const eventCovers = (e, key) => (spanOf(e) ? spanStartOn(e, key) !== null : occursOn(e, key));
+/**
+ * How an event shows on one day: { allDay, start, end, day, days } (day 1…days). A timed
+ * event over several days runs to midnight on its first day, all day in between, and from
+ * midnight on its last day.
+ */
+export function eventPart(e, key) {
+  const days = spanOf(e) + 1;
+  if (days === 1) return { allDay: !!e.allDay, start: e.start, end: e.end, day: 1, days };
+  const day = daysBetween(spanStartOn(e, key) || e.date, key) + 1;
+  if (e.allDay || (day > 1 && day < days)) return { allDay: true, start: '00:00', end: '23:59', day, days };
+  return day === 1 ? { allDay: false, start: e.start, end: '23:59', day, days } : { allDay: false, start: '00:00', end: e.end, day, days };
+}
+
+export const eventsOn = (key) => cur().events.filter((e) => eventCovers(e, key)).sort(byTime);
 
 // Important first; done items sink to the bottom.
 export const todosOn = (key) =>

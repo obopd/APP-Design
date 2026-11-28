@@ -4,7 +4,7 @@
 // the Home Screen. There is no way to schedule a local notification in advance, so
 // alerts fire from timers that only run while the app is open or recently used.
 import { addDays, dateKey, todayKey, toMinutes, formatTime } from './util.js';
-import { eventsOn, inFilm } from './store.js';
+import { eventsOn, inFilm, occursOn } from './store.js';
 import { serverHasAlert } from './push.js';
 import { tr, trn } from './i18n.js';
 
@@ -58,6 +58,7 @@ export function refreshReminders() {
     const key = dateKey(addDays(new Date(), i));
     for (const event of eventsOn(key)) {
       if (!event.alert || event.alert === 'none') continue;
+      if (!occursOn(event, key)) continue; // an event over several days alerts on its first day
       const at = alertTime(event, key).getTime();
       if (at > horizon) continue;
       // Just missed (app was closed)? Still show it if within the last 15 minutes.

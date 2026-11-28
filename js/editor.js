@@ -1,5 +1,5 @@
 // Bottom sheet for creating / editing a to-do or a schedule item.
-import { h, icon, ICONS, todayKey, toMinutes, fromMinutes, pad } from './util.js';
+import { h, icon, ICONS, todayKey, toMinutes, fromMinutes, pad, daysBetween, dateKey, addDays, parseKey } from './util.js';
 import { cur, save, uid, REPEATS, TRACKS, categoryTree, rollsOver, todoDate, tiedTo, setTie, isRoutine, todosOn } from './store.js';
 import { openFolderSheet } from './folders.js';
 import { ask, selectButton, pickMany } from './ui.js';
@@ -56,6 +56,8 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   const notes = h('textarea', { class: 'notes', placeholder: tr('Notes'), rows: '2', 'aria-label': tr('Notes') });
   notes.value = draft.notes || '';
   const dateIn = h('input', { type: 'date', value: draft.date, required: true });
+  // Events can run over several days: the last day (the same day = a one-day event).
+  const endIn = h('input', { type: 'date', value: draft.endDate || draft.date, 'aria-label': tr('Ends') });
   const allDay = h('input', { type: 'checkbox', class: 'switch', checked: draft.allDay });
   const start = h('input', { type: 'time', value: draft.start || '09:00', 'aria-label': tr('Start') });
   const end = h('input', { type: 'time', value: draft.end || '10:00', 'aria-label': tr('End') });
@@ -106,20 +108,36 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
     tieBtn.textContent = tieLabel();
   });
   const todoRows = [field(tr('Folder'), category), field(tr('Track'), track), h('div', { class: 'field' }, h('span', {}, tr('Or')), tieBtn)];
-  const eventRows = [field(tr('All-day'), allDay), timeRow, field(tr('Alert'), alert)];
+  const dateLabel = h('span', {}, tr('Date'));
+  const dateRow = h('label', { class: 'field' }, dateLabel, dateIn);
+  const endRow = field(tr('Ends'), endIn);
+  const eventRows = [endRow, field(tr('All-day'), allDay), timeRow, field(tr('Alert'), alert)];
 
   const sync = () => {
     todoRows.forEach((r) => { r.hidden = type !== 'todo'; });
     eventRows.forEach((r) => { r.hidden = type !== 'event'; });
     if (type === 'event') timeRow.hidden = allDay.checked;
+    dateLabel.textContent = type === 'event' ? tr('Starts') : tr('Date');
     untilRow.hidden = repeat.value === 'none';
     dueRow.hidden = type !== 'todo' || repeat.value !== 'none'; // routines repeat on their own
   };
   allDay.addEventListener('change', sync);
   repeat.addEventListener('change', sync);
 
-  // Keep the end after the start when the start moves.
+  // Moving the first day moves the last day with it (same length); the end never comes first.
+  let lastStart = dateIn.value;
+  dateIn.addEventListener('change', () => {
+    if (lastStart && endIn.value && dateIn.value) {
+      const len = Math.max(0, daysBetween(lastStart, endIn.value));
+      endIn.value = dateKey(addDays(parseKey(dateIn.value), len));
+    }
+    lastStart = dateIn.value;
+  });
+  endIn.addEventListener('change', () => { if (endIn.value && dateIn.value && endIn.value < dateIn.value) endIn.value = dateIn.value; });
+
+  // Keep the end after the start when the start moves (on a one-day event).
   start.addEventListener('change', () => {
+    if (endIn.value > dateIn.value) return;
     if (end.value && toMinutes(end.value) <= toMinutes(start.value)) {
       end.value = fromMinutes(Math.min(toMinutes(start.value) + 60, 23 * 60 + 59));
     }
@@ -147,9 +165,10 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
       setTie(todo, tiePick.filter((x) => cur().todos.includes(x)));
     } else {
       const s = start.value || '09:00';
+      const endDate = endIn.value && endIn.value > date ? endIn.value : '';
       let e = end.value || fromMinutes(toMinutes(s) + 60);
-      if (toMinutes(e) <= toMinutes(s)) e = fromMinutes(Math.min(toMinutes(s) + 60, 23 * 60 + 59));
-      const data = { ...base, allDay: allDay.checked, start: s, end: e, alert: alert.value };
+      if (!endDate && toMinutes(e) <= toMinutes(s)) e = fromMinutes(Math.min(toMinutes(s) + 60, 23 * 60 + 59));
+      const data = { ...base, allDay: allDay.checked, start: s, end: e, alert: alert.value, endDate };
       if (isNew) cur().events.push({ id: uid(), ...data });
       else Object.assign(item, data);
     }
@@ -190,7 +209,7 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
       h('span', { class: 'spacer' }),
       h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
     h('div', { class: 'title-row' }, title, star),
-    h('div', { class: 'fields' }, field(tr('Date'), dateIn), ...todoRows, ...eventRows, field(tr('Repeat'), repeat), untilRow, dueRow, share?.el),
+    h('div', { class: 'fields' }, dateRow, ...todoRows, ...eventRows, field(tr('Repeat'), repeat), untilRow, dueRow, share?.el),
     postponeRow,
     notes,
   );

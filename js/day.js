@@ -2,7 +2,7 @@
 import { h, icon, ICONS, fmt, todayKey, parseKey, daysBetween, toMinutes, shortTime, formatDuration, formatClock, formatNumber } from './util.js';
 import {
   cur, save, eventsOn, todosOn, isDone, isRoutine, toggleDone, childCategories,
-  isTracked, valueOn, setValue, formatKm, coveredOn, openOn, startTimer, stopTimer, pauseTimer, timerRunning, timerPaused, routineStats, hasDue, rollsOver, isStarred, folderHome,
+  isTracked, valueOn, setValue, formatKm, coveredOn, openOn, startTimer, stopTimer, pauseTimer, timerRunning, timerPaused, routineStats, hasDue, rollsOver, isStarred, folderHome, eventPart,
 } from './store.js';
 import { askText, tell, snack } from './ui.js';
 import { sharedTodosOn, sharedEventsOn, isSharedDone, toggleShared, nameOf } from './social.js';
@@ -510,21 +510,24 @@ function layoutLanes(events) {
     placed.push(...cluster);
     cluster = [];
   };
-  for (const e of events) {
-    const start = toMinutes(e.start);
-    const end = Math.max(toMinutes(e.end), start + 20);
+  for (const p of events) { // { e, start, end, … } = the event's part on this day
+    const start = toMinutes(p.start);
+    const end = Math.max(toMinutes(p.end), start + 20);
     if (start >= clusterEnd) { flush(); clusterEnd = end; }
     else clusterEnd = Math.max(clusterEnd, end);
-    cluster.push({ e, start, end });
+    cluster.push({ ...p, start, end });
   }
   flush();
   return placed;
 }
 
 function scheduleColumn(key, actions) {
-  const events = [...eventsOn(key), ...sharedEventsOn(key)];
-  const allDay = events.filter((e) => e.allDay);
-  const timed = events.filter((e) => !e.allDay);
+  // Each event's part on this day (an event over several days: to midnight, all day, from midnight).
+  const parts = [...eventsOn(key), ...sharedEventsOn(key)].map((e) => ({ e, ...eventPart(e, key) }));
+  const allDay = parts.filter((p) => p.allDay);
+  const timed = parts.filter((p) => !p.allDay).sort((a, b) => toMinutes(a.start) - toMinutes(b.start));
+  const when = (p) => (p.days === 1 ? `${shortTime(p.start)}–${shortTime(p.end)}`
+    : p.day === 1 ? `${shortTime(p.start)} →` : `→ ${shortTime(p.end)}`);
 
   const hours = [];
   for (let hr = 1; hr < 24; hr++) {
@@ -546,13 +549,13 @@ function scheduleColumn(key, actions) {
     : actions.edit('event', e));
   const cls = (e) => `event${e.important ? ' imp' : ''}${e.shared ? ' shared' : ''}`;
 
-  const blocks = layoutLanes(timed).map(({ e, start, end, lane, lanes }) =>
+  const blocks = layoutLanes(timed).map(({ e, start, end, lane, lanes, ...p }) =>
     h('button', {
-      class: cls(e),
+      class: `${cls(e)}${p.days > 1 && p.day > 1 ? ' cont' : ''}`,
       style: `top:${(start / 60) * HOUR_PX + 1}px;height:${((end - start) / 60) * HOUR_PX - 2}px;` +
         `left:calc(${(lane / lanes) * 100}% + 2px);width:calc(${100 / lanes}% - 4px)`,
       onclick: () => open(e),
-    }, h('b', {}, e.title), h('small', {}, `${shortTime(e.start)}–${shortTime(e.end)}${e.shared ? ` · ${nameOf(e.owner)}` : ''}`)));
+    }, h('b', {}, e.title), h('small', {}, `${when({ ...p, start: e.start, end: e.end })}${e.shared ? ` · ${nameOf(e.owner)}` : ''}`)));
 
   const timeline = h('div', { class: 'timeline' }, hours, h('div', { class: 'events' }, blocks));
 
@@ -562,9 +565,10 @@ function scheduleColumn(key, actions) {
   }
 
   return h('div', { class: 'col' },
-    allDay.length ? h('div', { class: 'allday' }, allDay.map((e) =>
-      h('button', { class: cls(e), onclick: () => open(e) },
-        h('b', {}, e.title), e.shared ? h('small', {}, nameOf(e.owner)) : null))) : null,
+    allDay.length ? h('div', { class: 'allday' }, allDay.map(({ e, day, days }) =>
+      h('button', { class: `${cls(e)}${days > 1 ? ' span' : ''}`, onclick: () => open(e) },
+        h('b', {}, e.title),
+        days > 1 || e.shared ? h('small', {}, [days > 1 ? tr('Day {0} of {1}', day, days) : '', e.shared ? nameOf(e.owner) : ''].filter(Boolean).join(' · ')) : null))) : null,
     h('div', { class: 'col-scroll', 'data-scroll': 'timeline' }, timeline),
   );
 }

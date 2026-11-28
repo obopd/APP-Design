@@ -1,6 +1,6 @@
 // Month grid that "rolls up" into the selected week when a date is picked.
 import { h, icon, ICONS, addDays, dateKey, parseKey, todayKey, fmt, formatTime } from './util.js';
-import { cur, eventsOn, todosOn, isDone, isRoutine, isStarred, hasDue } from './store.js';
+import { cur, eventsOn, todosOn, isDone, isRoutine, isStarred, hasDue, spanOf, spanStartOn } from './store.js';
 import { sharedTodosOn, sharedEventsOn, isSharedDone, sharedTodos } from './social.js';
 import { tr, trn } from './i18n.js';
 
@@ -19,7 +19,8 @@ function weeksOfMonth(cursor) {
 function dayCell(date, view, month, actions) {
   const key = dateKey(date);
   // Routines only get a dot when starred, so a daily routine doesn't dot every day.
-  const events = [...eventsOn(key), ...sharedEventsOn(key)];
+  // Events over several days are drawn as a band across their days (spanBars), not dots.
+  const events = [...eventsOn(key), ...sharedEventsOn(key)].filter((e) => !spanOf(e));
   const todos = [...todosOn(key).filter((t) => !isDone(t, key)), ...sharedTodosOn(key).filter((t) => !isSharedDone(t, key))];
   const items = [...events, ...todos].filter((i) => isStarred(i, key) || !isRoutine(i));
   const important = items.some((i) => isStarred(i, key));
@@ -69,7 +70,44 @@ export function renderCalendar(root, view, actions) {
   root.style.setProperty('--sel-row', String(selRow));
   root.replaceChildren(head, h('div', { class: 'weekdays' }, labels),
     h('div', { class: 'cal-rows' }, h('div', { class: 'cal-rows-inner' },
-      weeks.map((week) => h('div', { class: 'row' }, week.map((d) => dayCell(d, view, month, actions)))))));
+      weeks.map((week) => h('div', { class: 'row' }, spanBars(week), week.map((d) => dayCell(d, view, month, actions)))))));
+}
+
+// Events over several days in one week row: a soft band behind the dates, rounded where the
+// event starts / ends. An overlapping one gets a thin line under the dates (one more at most;
+// the day view lists them all).
+function spanBars(week) {
+  const keys = week.map(dateKey);
+  const segs = new Map();
+  keys.forEach((k, i) => {
+    for (const e of [...eventsOn(k), ...sharedEventsOn(k)]) {
+      if (!spanOf(e)) continue;
+      const s = spanStartOn(e, k);
+      const id = `${e.shareId || e.id}@${s}`;
+      if (!segs.has(id)) segs.set(id, { e, s, from: i, to: i, last: dateKey(addDays(parseKey(s), spanOf(e))) });
+      segs.get(id).to = i;
+    }
+  });
+  if (!segs.size) return null;
+  const list = [...segs.values()].sort((a, b) => a.from - b.from || (b.to - b.from) - (a.to - a.from));
+  const lanes = [];
+  for (const g of list) {
+    let lane = lanes.findIndex((to) => to < g.from);
+    if (lane === -1) { lane = lanes.length; lanes.push(-1); }
+    lanes[lane] = g.to;
+    g.lane = lane;
+  }
+  return h('div', { class: 'spans', 'aria-hidden': 'true' }, list.filter((g) => g.lane < 2).map((g) => {
+    const starts = keys[g.from] === g.s;
+    const ends = keys[g.to] === g.last;
+    const inset = g.lane ? 10 : 4; // the line sits inside the band's ends
+    const left2 = `calc(${(g.from * 100) / 7}% + ${starts ? inset : 0}px)`;
+    const width = `calc(${((g.to - g.from + 1) * 100) / 7}% - ${(starts ? inset : 0) + (ends ? inset : 0)}px)`;
+    return h('span', {
+      class: `${g.lane ? `span-line l${g.lane}` : 'span-band'}${starts ? ' starts' : ''}${ends ? ' ends' : ''}${g.e.important ? ' imp' : ''}`,
+      style: `left:${left2};width:${width}`,
+    });
+  }));
 }
 
 /* ---------- Expanded calendar (grid button) ----------

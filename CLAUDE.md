@@ -112,6 +112,15 @@ in a day if it has that day's to-dos; Settings lists them (rename/recolor/sub-fo
 delete), hidden when there are none. A folder also shows **empty** in its home section
 (`folderHome`: `category.section` set where it was made, else where its to-dos are).
 
+**Events over several days** (`endDate`; store.js `spanOf`, `spanStartOn`, `eventCovers`,
+`eventPart`): the editor's event form has Starts / Ends dates (moving Starts keeps the length).
+A timed one runs from `start` on its first day to `end` on its last; in the day view the first
+day shows "10:00 →" to midnight, middle days sit in the all-day row ("Day 2 of 3"), the last
+day "→ 11:00" (title at the block's bottom, `.cont`). On the month: a soft band behind the
+dates across the days (`spanBars`, rounded where it starts / ends, square where it continues
+into the next week), no dot; an overlapping one gets a thin line under the dates; more show
+in the day view. Repeats repeat the whole span; alerts fire once, on the first day.
+
 **D-Day** (`js/dday.js`): countdowns ("D-12" / "D-Day" / "D+30"), yearly ones roll over
 (`ddayTarget`). On the day itself they show above the calendar as a swipeable row with
 custom pointer handling (not scroll-snap: iOS mis-centered it); `place()` re-centers after
@@ -350,7 +359,8 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
              values: { key: number }, timer: { key, start: ms | null /* paused */ } | null,
              order? /* hand-sorted */, tie?: id /* alternatives share one */ }],
   events: [{ id, title, date, allDay, start: 'HH:MM', end: 'HH:MM', repeat, until,
-             alert: 'none' | '<minutes before>', important, notes, shoot? /* film */ }],
+             alert: 'none' | '<minutes before>', important, notes, shoot? /* film */,
+             endDate? /* last day of an event over several days */ }],
   categories: [{ id, name, parent: id | null, open, color, section?: 'routine'|'todo' }],
   // todos / events / categories may have sharedWith: [friend user id]
   ddays: [{ id, title, date, yearly }],
@@ -403,7 +413,8 @@ sign-out cleanup), `motion`, `preview`, `shoot`,
 `app-features` (push sign-up, instant chat, search, backups, clean-up, ping) and
 `push-function` (the Edge Function in Node, decrypting real Web Push), `i18n` (every text
 translated in every language, phone language picked up, Settings → Language, French plurals,
-Android Back / install, no history on iPhone). Write tests with
+Android Back / install, no history on iPhone), `multiday` (events over several days: editor,
+day parts, month band + overlap lane, one alert). Write tests with
 `helpers.js` (`phone`, `inApp`, `sql`, `check`, `filmProject`). **Add a test with each
 feature and run the suite before pushing.** Also look at screenshots of UI changes
 (iPhone 13, light and dark). `node tests/audit.js` (after `start.sh`) walks every screen
@@ -426,7 +437,7 @@ private key or the push secret.
 The service worker installs with `cache: 'reload'`, fetches with `cache: 'no-cache'` and
 reloads once on `controllerchange`, so the owner only closes and reopens the app once.
 **When you change any file the app loads, bump `CACHE` in `sw.js`** (currently
-`planner-v114`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
+`planner-v115`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
 
 ## Git
 
