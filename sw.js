@@ -1,5 +1,5 @@
 // Bump CACHE whenever any file in ASSETS changes, so installed copies update.
-const CACHE = 'planner-v116';
+const CACHE = 'planner-v117';
 const ASSETS = [
   './',
   'index.html',

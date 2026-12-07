@@ -66,20 +66,10 @@ insert into storage.buckets (id, name, public, file_size_limit)
 values ('study-media', 'study-media', false, 52428800)
 on conflict (id) do update set public = false, file_size_limit = 52428800;
 
--- Each person may keep up to 300 MB of card media, so a few big decks can't fill the free
--- project's 1 GB for everyone (a file over the limit is refused and stays on the phone).
-create or replace function public.study_media_used() returns bigint
-  language sql stable security definer set search_path = public as $$
-  select coalesce(sum((metadata->>'size')::bigint), 0) from storage.objects
-  where bucket_id = 'study-media' and name like (select auth.uid())::text || '/%'
-$$;
-revoke execute on function public.study_media_used() from public, anon;
-grant execute on function public.study_media_used() to authenticated;
 drop policy if exists "study media: own" on storage.objects;
 create policy "study media: own" on storage.objects for all to authenticated
   using (bucket_id = 'study-media' and split_part(name, '/', 1) = (select auth.uid())::text)
-  with check (bucket_id = 'study-media' and split_part(name, '/', 1) = (select auth.uid())::text
-    and public.study_media_used() < 300 * 1024 * 1024);
+  with check (bucket_id = 'study-media' and split_part(name, '/', 1) = (select auth.uid())::text);
 
 -- Deleted items are kept as small markers so other devices learn about the delete;
 -- after 90 days every device has seen them, so they're cleared out nightly.

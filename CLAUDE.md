@@ -265,9 +265,7 @@ Kinds the database refuses (`23514`, setup not run) are held on the phone per ki
 - **Media** (`js/studymedia.js`): images / sounds / videos by name, kept on the phone
   (IndexedDB store `media`: `{ name, blob, uploaded }`) and uploaded in the background (3 at a
   time, resumes on open / online) to the private bucket `study-media` at
-  `<user id>/<sha-256 of name>.<ext>` (study.sql; owner-only policy, at most **300 MB** per
-  person via `study_media_used()`; when refused the upload stops and Decks says the space is
-  full, files stay on the phone); other devices download
+  `<user id>/<sha-256 of name>.<ext>` (study.sql; owner-only policy); other devices download
   a file the first time a card needs it (signed link) and keep it. `fillMedia(root)` fills
   images and players (sounds autoplay when a side appears: front's first, then the answer's
   own). The editor's photo button shrinks a photo to ≤1600px JPEG (`pickImage`).
@@ -439,7 +437,7 @@ private key or the push secret.
 The service worker installs with `cache: 'reload'`, fetches with `cache: 'no-cache'` and
 reloads once on `controllerchange`, so the owner only closes and reopens the app once.
 **When you change any file the app loads, bump `CACHE` in `sw.js`** (currently
-`planner-v116`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
+`planner-v117`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
 
 ## Git
 

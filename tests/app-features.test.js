@@ -66,28 +66,6 @@ function fakePush() {
   const ping = await (await fetch(`${MOCK}/rest/v1/rpc/ping`, { method: 'POST', headers: { apikey: 'anon', 'Content-Type': 'application/json' }, body: '{}' })).json();
   check('keep-awake ping answers', ping === 'ok');
 
-  // Card media: each account keeps at most 300 MB; past it uploads are refused and wait on the phone
-  const cId = '00000000-0000-0000-0000-00000000000c';
-  await sql("insert into storage.objects (bucket_id, name, owner, metadata) values ('study-media', $1, $2, '{\"size\": 314572800}')", [`${cId}/big.jpg`, cId]);
-  const C = await phone(b, 'c@x');
-  const full = await C.evaluate(async () => {
-    const m = await import('./js/studymedia.js');
-    await m.saveMedia([{ name: 'quota-test.png', blob: new Blob(['x'], { type: 'image/png' }) }]);
-    for (let i = 0; i < 40 && (m.uploadState().running || !m.uploadState().full); i += 1) await new Promise((r) => setTimeout(r, 100));
-    return m.uploadState().full;
-  });
-  check('over 300 MB of pictures: the upload is refused and the phone says so', full === true
-    && (await sql("select count(*)::int n from storage.objects where name like $1 || '/%'", [cId]))[0].n === 1);
-  await sql("delete from storage.objects where name = $1", [`${cId}/big.jpg`]);
-  const ok = await C.evaluate(async () => {
-    const m = await import('./js/studymedia.js');
-    m.uploadMedia();
-    for (let i = 0; i < 40 && (m.uploadState().running || m.uploadState().full); i += 1) await new Promise((r) => setTimeout(r, 100));
-    return !m.uploadState().full;
-  });
-  check('…and with room again it uploads', ok && (await sql("select count(*)::int n from storage.objects where name like $1 || '/%'", [cId]))[0].n === 1);
-  await C.ctx.close();
-
   // Delete account: the person's rows (every table, by cascade) and card media files are gone
   const dId = '00000000-0000-0000-0000-00000000000d';
   await sql("insert into auth.users values ($1, 'd@x') on conflict do nothing", [dId]);
