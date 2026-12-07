@@ -890,4 +890,9 @@ export default {
   "Expanded calendar": "Calendrier agrandi",
   "Tabs": "Onglets",
   "D-Day": "D-Day",
+  "Picture space is full (300 MB). New pictures stay on this phone.": "L’espace pour les images est plein (300 Mo). Les nouvelles restent sur ce téléphone.",
+  "Delete your account?": "Supprimer votre compte ?",
+  "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "Tout sera supprimé définitivement : agenda, discussions, vos projets de film, paquets et images. Impossible d’annuler.",
+  "Delete account": "Supprimer le compte",
+  "Couldn’t delete the account": "Impossible de supprimer le compte",
 };

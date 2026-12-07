@@ -29,7 +29,8 @@ const urls = new Map();     // name → object URL (this session)
 const waiting = new Map();  // name → Promise<url | null>
 const listeners = new Set();
 let upload = { done: 0, total: 0, running: false };
-export const uploadState = () => upload;
+let full = false; // the account's media space is used up (files wait on this phone)
+export const uploadState = () => ({ ...upload, full });
 export const onMediaChange = (fn) => listeners.add(fn);
 const notify = () => listeners.forEach((fn) => fn());
 
@@ -129,8 +130,11 @@ export async function uploadMedia() {
       try {
         await uploadFile(BUCKET, await keyOf(name), rec.blob);
         await mediaPut([{ ...rec, uploaded: true }]);
+        full = false;
       } catch (e) {
-        if (e.status === 400 || e.status === 404) { stop = true; break; } // bucket not set up
+        // 403 (or 400 naming the policy): this account's 300 MB is used up; other 400 / 404:
+        // bucket not set up. Either way stop instead of retrying every file.
+        if ([400, 403, 404].includes(e.status)) { full = e.status === 403 || /row-level|policy/i.test(e.message || ''); stop = true; break; }
         if (navigator.onLine === false) { stop = true; break; }
       }
       upload.done += 1;

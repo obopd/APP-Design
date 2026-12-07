@@ -39,15 +39,15 @@ revoke update on public.push_subscriptions, public.push_alerts from authenticate
 
 drop policy if exists "subs: see own" on public.push_subscriptions;
 drop policy if exists "subs: remove own" on public.push_subscriptions;
-create policy "subs: see own" on public.push_subscriptions for select to authenticated using (user_id = auth.uid());
-create policy "subs: remove own" on public.push_subscriptions for delete to authenticated using (user_id = auth.uid());
+create policy "subs: see own" on public.push_subscriptions for select to authenticated using (user_id = (select auth.uid()));
+create policy "subs: remove own" on public.push_subscriptions for delete to authenticated using (user_id = (select auth.uid()));
 
 drop policy if exists "alerts: see own" on public.push_alerts;
 drop policy if exists "alerts: add own" on public.push_alerts;
 drop policy if exists "alerts: remove own" on public.push_alerts;
-create policy "alerts: see own" on public.push_alerts for select to authenticated using (user_id = auth.uid());
-create policy "alerts: add own" on public.push_alerts for insert to authenticated with check (user_id = auth.uid());
-create policy "alerts: remove own" on public.push_alerts for delete to authenticated using (user_id = auth.uid());
+create policy "alerts: see own" on public.push_alerts for select to authenticated using (user_id = (select auth.uid()));
+create policy "alerts: add own" on public.push_alerts for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "alerts: remove own" on public.push_alerts for delete to authenticated using (user_id = (select auth.uid()));
 
 -- A phone's endpoint belongs to whoever signed in on it last (it moves to the new account).
 create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text) returns void

@@ -21,7 +21,7 @@ alter table public.planner_backups enable row level security;
 revoke all on public.planner_backups from anon;
 revoke insert, update, delete on public.planner_backups from authenticated;
 drop policy if exists "backups: see own" on public.planner_backups;
-create policy "backups: see own" on public.planner_backups for select to authenticated using (user_id = auth.uid());
+create policy "backups: see own" on public.planner_backups for select to authenticated using (user_id = (select auth.uid()));
 
 -- Runs daily: copies a planner if its newest backup is about a week old (and it changed),
 -- then keeps only the 5 newest per person.
@@ -40,7 +40,7 @@ revoke execute on function public.planner_backup_run() from public, anon, authen
 
 /* ---------- Keep the free project awake ---------- */
 
-create or replace function public.ping() returns text language sql stable as $$ select 'ok'::text $$;
+create or replace function public.ping() returns text language sql stable set search_path = public as $$ select 'ok'::text $$;
 grant execute on function public.ping() to anon, authenticated;
 
 /* ---------- Chat clean-up ---------- */
@@ -65,3 +65,16 @@ do $$ begin
     alter publication supabase_realtime add table public.messages;
   end if;
 end $$;
+
+/* ---------- Delete my account ---------- */
+
+-- Settings → Delete account. Every table points at auth.users with "on delete cascade", so
+-- this removes all of the person's rows; the app deletes their card media files first.
+create or replace function public.delete_my_account() returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

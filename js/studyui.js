@@ -59,7 +59,8 @@ export function renderDecks(root, { onImport }) {
         h('button', { class: 'icon-btn page-add section-folder', 'aria-label': tr('New deck'), onclick: () => newDeck(null) }, icon(ICONS.folderPlus)),
         h('button', { class: 'icon-btn page-add', 'aria-label': tr('Add card'), onclick: () => openNoteSheet() }, icon(ICONS.plus)))),
     missing ? h('p', { class: 'set-note' }, tr('Saved on this phone only: run supabase/study.sql in Supabase to sync.')) : null,
-    uploadState().running ? h('p', { class: 'set-note upload-note' }, tr('Uploading images {0} / {1}', uploadState().done, uploadState().total)) : null,
+    uploadState().running ? h('p', { class: 'set-note upload-note' }, tr('Uploading images {0} / {1}', uploadState().done, uploadState().total))
+      : uploadState().full ? h('p', { class: 'set-note upload-note' }, tr('Picture space is full (300 MB). New pictures stay on this phone.')) : null,
     tree.length
       ? h('ul', { class: 'deck-list' }, tree.map(({ deck: d, depth }) => deckRow(d, depth)).filter(Boolean))
       : h('p', { class: 'set-note study-empty' }, tr('No decks yet. Tap + to add a card, or ↓ to bring in an Anki deck.')),

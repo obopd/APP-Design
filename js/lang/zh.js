@@ -890,4 +890,9 @@ export default {
   "Expanded calendar": "放大日历",
   "Tabs": "标签页",
   "D-Day": "倒数日",
+  "Picture space is full (300 MB). New pictures stay on this phone.": "图片空间已满（300 MB）。新图片只保存在这台手机上。",
+  "Delete your account?": "要删除账户吗？",
+  "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "计划、聊天、你创建的电影项目、牌组和图片都会被永久删除，无法恢复。",
+  "Delete account": "删除账户",
+  "Couldn’t delete the account": "无法删除账户",
 };

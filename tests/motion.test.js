@@ -85,21 +85,19 @@ const { browser, phone, check, wait, done, chooseMode } = require('./helpers');
     check(`switching to ${to}: one smooth fade out and in (no flash)`, low > 0 && back > 0 && !dip && !flash, ops.map((o) => o.toFixed(2)).join(' '));
   }
 
-  // Every candidate style plays, switches the mode under cover, and cleans up.
-  for (const [style, total, at] of [['dip', 1150, 560], ['letterbox', 1250, 600], ['leak', 1350, 620], ['focus', 1100, 520], ['dissolve', 1400, 560]]) {
-    const r = await p.evaluate(async ([style, at]) => {
-      const c = await import('./js/cinema.js');
-      let switched = 0; const t0 = performance.now();
-      const done = c.playFilmSwitch(true, () => { switched = performance.now() - t0; }, 'Night Bus', style);
-      const shown = !!document.querySelector('.fx') || document.body.classList.contains(`fx-${style}`);
-      await done;
-      return { shown, switched: Math.round(switched), clean: !document.querySelector('.fx') && !document.body.className.includes('fx-') };
-    }, [style, at]);
-    check(`${style}: plays, switches at ~${at}ms, cleans up`, r.shown && Math.abs(r.switched - at) < 120 && r.clean, JSON.stringify(r));
-  }
+  // The dissolve plays, switches the mode under cover at ~560ms, and cleans up.
+  const r = await p.evaluate(async () => {
+    const c = await import('./js/cinema.js');
+    let switched = 0; const t0 = performance.now();
+    const done = c.playFilmSwitch(true, () => { switched = performance.now() - t0; });
+    const shown = !!document.querySelector('.fx-mark') && document.body.classList.contains('fx-dissolve');
+    await done;
+    return { shown, switched: Math.round(switched), clean: !document.querySelector('.fx') && !document.body.className.includes('fx-') };
+  });
+  check('dissolve: plays, switches at ~560ms, cleans up', r.shown && Math.abs(r.switched - 560) < 120 && r.clean, JSON.stringify(r));
   await p.emulateMedia({ reducedMotion: 'reduce' });
-  const quiet = await p.evaluate(async () => { const c = await import('./js/cinema.js'); let on = false; await c.playFilmSwitch(true, () => { on = true; }, '', 'dip'); return on && !document.querySelector('.fx'); });
-  check('with Reduce Motion every style just switches', quiet);
+  const quiet = await p.evaluate(async () => { const c = await import('./js/cinema.js'); let on = false; await c.playFilmSwitch(true, () => { on = true; }); return on && !document.querySelector('.fx'); });
+  check('with Reduce Motion it just switches', quiet);
 
   // Text isn't selectable (no blue highlight) except chat messages and typing fields.
   const sel = (q) => p.evaluate((q) => { const el = document.querySelector(q); return el && (getComputedStyle(el).webkitUserSelect || getComputedStyle(el).userSelect); }, q);

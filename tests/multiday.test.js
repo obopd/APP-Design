@@ -73,6 +73,26 @@ const shift = (k, n) => { const d = new Date(`${k}T12:00`); d.setDate(d.getDate(
   }, wed);
   check('its alert belongs to the first day only', fires === 'true,false,false', fires);
 
+  // Repeats: a yearly New Year trip (Dec 30 → Jan 1) comes back across the next year's boundary,
+  // and a weekly Fri → Sun one covers each weekend.
+  const rep = await p.evaluate(async () => {
+    const s = await import('./js/store.js');
+    const y = new Date().getFullYear() - 1;
+    const ny = { id: 'ny', title: 'New Year', date: `${y}-12-30`, endDate: `${y + 1}-01-01`, allDay: false, start: '20:00', end: '10:00', repeat: 'yearly', until: '' };
+    const part = (k) => { const x = s.eventPart(ny, k); return `${x.day}/${x.days}${x.allDay ? 'a' : ''}`; };
+    const wk = { id: 'wk', title: 'Weekend', date: '2026-01-02', endDate: '2026-01-04', allDay: true, start: '09:00', end: '10:00', repeat: 'weekly', until: '2026-01-31' };
+    return {
+      covers: [`${y + 1}-12-29`, `${y + 1}-12-30`, `${y + 1}-12-31`, `${y + 2}-01-01`, `${y + 2}-01-02`].map((k) => s.eventCovers(ny, k)).join(),
+      parts: [`${y + 1}-12-30`, `${y + 1}-12-31`, `${y + 2}-01-01`].map(part).join(' '),
+      start: s.spanStartOn(ny, `${y + 2}-01-01`),
+      weekly: ['2026-01-08', '2026-01-09', '2026-01-11', '2026-01-12', '2026-01-30', '2026-02-01', '2026-02-06'].map((k) => s.eventCovers(wk, k)).join(),
+    };
+  });
+  check('a yearly trip over New Year repeats across the year boundary', rep.covers === 'false,true,true,true,false', rep.covers);
+  check('…with the right part each day (first timed, middle all day, last timed)', rep.parts === '1/3 2/3a 3/3', rep.parts);
+  check('…and Jan 1 belongs to the trip that started Dec 30', rep.start === `${new Date().getFullYear()}-12-30`, rep.start);
+  check('a weekly Fri–Sun event covers every weekend until its end date', rep.weekly === 'false,true,true,false,true,true,false', rep.weekly);
+
   // Moving the start moves the end with it
   await p.click('.event:has-text("Busan trip")'); await wait(500);
   await p.fill('#editor .field:has-text("Starts") input[type=date]', shift(wed, -7));

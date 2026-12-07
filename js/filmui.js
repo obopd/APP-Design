@@ -15,9 +15,6 @@ import { studyOn, setStudy } from './study.js';
 import { tr, trn } from './i18n.js';
 
 const HOLD_MS = 900;
-// Film mode's background style (styles.css "Film mode backgrounds"): glow | grade | darkroom | grain.
-export const FILM_BACKGROUND = 'grain';
-document.documentElement.dataset.filmbg = FILM_BACKGROUND;
 
 export const currentMode = () => (studyOn() ? 'study' : filmOn() ? 'film' : 'planner');
 
@@ -34,7 +31,7 @@ export function switchMode(to, onSwitched = () => {}) {
     if (to === 'study') setStudy(true);
     paintBrand(true);
     onSwitched();
-  }, to === 'film' ? currentProject()?.name : '', undefined, mark);
+  }, mark);
 }
 
 /** Press and hold the logo to choose a mode; a tap in film mode opens the projects. */

@@ -64,22 +64,22 @@ drop policy if exists "profiles: look up" on public.profiles;
 drop policy if exists "profiles: create own" on public.profiles;
 drop policy if exists "profiles: change own" on public.profiles;
 create policy "profiles: look up" on public.profiles for select to authenticated using (true);
-create policy "profiles: create own" on public.profiles for insert to authenticated with check (user_id = auth.uid());
+create policy "profiles: create own" on public.profiles for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "profiles: change own" on public.profiles for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 drop policy if exists "friendships: see own" on public.friendships;
 drop policy if exists "friendships: request" on public.friendships;
 drop policy if exists "friendships: accept" on public.friendships;
 drop policy if exists "friendships: remove" on public.friendships;
 create policy "friendships: see own" on public.friendships for select to authenticated
-  using (auth.uid() in (requester, addressee));
+  using ((select auth.uid()) in (requester, addressee));
 create policy "friendships: request" on public.friendships for insert to authenticated
-  with check (requester = auth.uid() and status = 'pending');
+  with check (requester = (select auth.uid()) and status = 'pending');
 create policy "friendships: accept" on public.friendships for update to authenticated
-  using (addressee = auth.uid()) with check (addressee = auth.uid() and status = 'accepted');
+  using (addressee = (select auth.uid())) with check (addressee = (select auth.uid()) and status = 'accepted');
 create policy "friendships: remove" on public.friendships for delete to authenticated
-  using (auth.uid() in (requester, addressee));
+  using ((select auth.uid()) in (requester, addressee));
 
 -- Shares: the owner manages them, and only for accepted friends; the friend can read
 -- them while they're still friends.
@@ -88,18 +88,18 @@ drop policy if exists "shares: add" on public.shares;
 drop policy if exists "shares: change" on public.shares;
 drop policy if exists "shares: remove" on public.shares;
 create policy "shares: see" on public.shares for select to authenticated using (
-  owner = auth.uid() or (friend = auth.uid() and exists (
+  owner = (select auth.uid()) or (friend = (select auth.uid()) and exists (
     select 1 from public.friendships f where f.status = 'accepted'
       and ((f.requester = owner and f.addressee = friend) or (f.requester = friend and f.addressee = owner)))));
 create policy "shares: add" on public.shares for insert to authenticated with check (
-  owner = auth.uid() and exists (
+  owner = (select auth.uid()) and exists (
     select 1 from public.friendships f where f.status = 'accepted'
       and ((f.requester = owner and f.addressee = friend) or (f.requester = friend and f.addressee = owner))));
-create policy "shares: change" on public.shares for update to authenticated using (owner = auth.uid()) with check (
-  owner = auth.uid() and exists (
+create policy "shares: change" on public.shares for update to authenticated using (owner = (select auth.uid())) with check (
+  owner = (select auth.uid()) and exists (
     select 1 from public.friendships f where f.status = 'accepted'
       and ((f.requester = owner and f.addressee = friend) or (f.requester = friend and f.addressee = owner))));
-create policy "shares: remove" on public.shares for delete to authenticated using (owner = auth.uid());
+create policy "shares: remove" on public.shares for delete to authenticated using (owner = (select auth.uid()));
 
 -- Check-offs: written by the friend a share is for; seen and cleared by both sides.
 drop policy if exists "checks: see" on public.share_checks;
@@ -109,9 +109,9 @@ drop policy if exists "checks: remove" on public.share_checks;
 create policy "checks: see" on public.share_checks for select to authenticated
   using (exists (select 1 from public.shares s where s.id = share_id));
 create policy "checks: add" on public.share_checks for insert to authenticated
-  with check (by_user = auth.uid() and exists (select 1 from public.shares s where s.id = share_id and s.friend = auth.uid()));
+  with check (by_user = (select auth.uid()) and exists (select 1 from public.shares s where s.id = share_id and s.friend = (select auth.uid())));
 create policy "checks: change" on public.share_checks for update to authenticated
-  using (by_user = auth.uid())
-  with check (by_user = auth.uid() and exists (select 1 from public.shares s where s.id = share_id and s.friend = auth.uid()));
+  using (by_user = (select auth.uid()))
+  with check (by_user = (select auth.uid()) and exists (select 1 from public.shares s where s.id = share_id and s.friend = (select auth.uid())));
 create policy "checks: remove" on public.share_checks for delete to authenticated
   using (exists (select 1 from public.shares s where s.id = share_id));

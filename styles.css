@@ -581,6 +581,7 @@ textarea.notes {
 .account-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .sync-line { font-size: 12px; color: var(--muted); padding: 2px 0; text-align: left; }
 .sync-line.error { color: #e11d48; }
+.delete-account { display: block; font-size: 12px; color: #e11d48; padding: 10px 0; margin-top: 6px; text-align: left; }
 
 /* Login page (shown before the app while signed out) */
 body.gated .tabbar { display: none; }
@@ -1227,52 +1228,10 @@ body.typing #view-chat { padding-bottom: 0; }
 :root[data-theme="dark"] .segmented button[aria-checked="true"] { background: #3a3a3c; box-shadow: none; }
 
 
-/* ---------- Switching into / out of film mode (js/cinema.js) ---------- */
-/* Calm, about one second, eased in and out; the mode switches at the most covered moment. */
+/* ---------- Switching modes: the dissolve (js/cinema.js) ---------- */
 .fx { position: fixed; inset: 0; z-index: 1000; pointer-events: auto; overflow: hidden; contain: strict; }
 .fx > * { position: absolute; }
 body.fx-on { overflow: hidden; }
-
-/* Dip to black: down to black, a quiet beat (the project name, entering), back up. */
-.fx-dip { background: #000; animation: fx-dip 1.15s cubic-bezier(.45, 0, .55, 1) both; }
-@keyframes fx-dip { 0% { opacity: 0; } 42%, 54% { opacity: 1; } 100% { opacity: 0; } }
-.fx-title {
-  inset: 0; margin: 0; display: grid; place-items: center; color: rgba(255, 255, 255, .9);
-  font-size: 22px; letter-spacing: .04em; animation: fx-title 1.15s ease both;
-}
-@keyframes fx-title { 0%, 30% { opacity: 0; transform: translateY(4px); } 48%, 56% { opacity: 1; transform: none; } 78%, 100% { opacity: 0; } }
-
-/* Letterbox: thin widescreen bars glide in as the page dims, then glide away. */
-.fx-letterbox .fx-dim { inset: 0; background: #000; animation: fx-lb-dim 1.25s cubic-bezier(.45, 0, .55, 1) both; }
-.fx-letterbox .fx-bar { left: 0; right: 0; height: 11dvh; background: #000; }
-.fx-letterbox .fx-bar.top { top: 0; animation: fx-lb-top 1.25s cubic-bezier(.65, 0, .35, 1) both; }
-.fx-letterbox .fx-bar.bottom { bottom: 0; animation: fx-lb-bottom 1.25s cubic-bezier(.65, 0, .35, 1) both; }
-@keyframes fx-lb-dim { 0% { opacity: 0; } 45%, 52% { opacity: .78; } 100% { opacity: 0; } }
-@keyframes fx-lb-top { 0% { transform: translateY(-100%); } 40%, 60% { transform: none; } 100% { transform: translateY(-100%); } }
-@keyframes fx-lb-bottom { 0% { transform: translateY(100%); } 40%, 60% { transform: none; } 100% { transform: translateY(100%); } }
-
-/* Light leak: warm glows drift across while a soft cream veil covers the switch. */
-.fx-leak .fx-veil { inset: 0; background: #fff4e8; animation: fx-leak-veil 1.35s cubic-bezier(.45, 0, .55, 1) both; }
-.fx-leak .fx-glow { width: 140vmax; height: 140vmax; border-radius: 50%; top: 50%; left: 50%; margin: -70vmax 0 0 -70vmax; }
-.fx-leak .fx-glow.a { background: radial-gradient(circle, rgba(255, 150, 70, .85), rgba(255, 150, 70, 0) 60%); animation: fx-leak-a 1.35s cubic-bezier(.4, 0, .4, 1) both; }
-.fx-leak .fx-glow.b { background: radial-gradient(circle, rgba(255, 90, 110, .6), rgba(255, 90, 110, 0) 60%); animation: fx-leak-b 1.35s cubic-bezier(.4, 0, .4, 1) both; }
-@keyframes fx-leak-veil { 0% { opacity: 0; } 42%, 50% { opacity: .96; } 100% { opacity: 0; } }
-@keyframes fx-leak-a { 0% { opacity: 0; transform: translate(-60%, 20%) scale(.8); } 45% { opacity: 1; } 100% { opacity: 0; transform: translate(45%, -15%) scale(1.1); } }
-@keyframes fx-leak-b { 0% { opacity: 0; transform: translate(55%, 35%) scale(.7); } 50% { opacity: .9; } 100% { opacity: 0; transform: translate(-40%, -25%) scale(1.05); } }
-
-/* Focus pull: the page goes soft, then sharp again (already switched). */
-body.fx-focus .view:not([hidden]), body.fx-focus .tabbar { animation: fx-focus 1.1s cubic-bezier(.45, 0, .55, 1) both; }
-@keyframes fx-focus {
-  0% { filter: blur(0); opacity: 1; }
-  45%, 50% { filter: blur(14px); opacity: .55; }
-  100% { filter: blur(0); opacity: 1; }
-}
-body.fx-focus .view:not([hidden]) { animation-name: fx-focus-view; }
-@keyframes fx-focus-view {
-  0% { filter: blur(0); opacity: 1; transform: none; }
-  45%, 50% { filter: blur(14px); opacity: .55; transform: scale(1.015); }
-  100% { filter: blur(0); opacity: 1; transform: none; }
-}
 
 /* Dissolve: the page eases back and fades; the new mode arrives from slightly closer. */
 /* 1.4s: the page fades out (to 32%), the mark holds the empty middle (switch at 40%),
@@ -1361,7 +1320,7 @@ body { transition: background-color .6s ease, color .6s ease; }
   background-repeat: no-repeat;
 }
 
-/* ---------- Film mode backgrounds (html[data-filmbg]) ---------- */
+/* ---------- Film mode background ---------- */
 /* A still, full-screen layer behind everything (no animation, so no cost while scrolling).
    Cards sit on it as raised surfaces; pinned headers and bars turn to frosted glass. */
 :root.film { --card: #fbf8f2; --glass: rgba(246, 241, 232, .72); }
@@ -1371,51 +1330,13 @@ html.film body::before {
   animation: fade-in .6s ease both;
 }
 
-/* 1 · Projector glow: a soft warm beam from the top, edges falling into shade. */
-:root.film[data-filmbg="glow"] body::before {
-  background:
-    radial-gradient(ellipse 95% 55% at 50% -6%, rgba(255, 205, 140, .55), transparent 72%),
-    radial-gradient(ellipse 130% 85% at 50% 45%, transparent 60%, rgba(110, 80, 40, .10) 100%);
-}
-:root.film[data-theme="dark"][data-filmbg="glow"] body::before {
-  background:
-    radial-gradient(ellipse 90% 52% at 50% -8%, rgba(226, 162, 74, .30), transparent 72%),
-    radial-gradient(ellipse 130% 85% at 50% 45%, transparent 55%, rgba(0, 0, 0, .65) 100%);
-}
-
-/* 2 · Color grade: the classic teal-shadows / warm-highlights movie look. */
-:root.film[data-filmbg="grade"] body::before {
-  background:
-    radial-gradient(ellipse 110% 60% at 50% 110%, rgba(240, 160, 100, .35), transparent 70%),
-    linear-gradient(180deg, rgba(150, 190, 190, .38) 0%, transparent 45%);
-}
-:root.film[data-theme="dark"][data-filmbg="grade"] body::before {
-  background:
-    radial-gradient(ellipse 110% 60% at 50% 112%, rgba(214, 120, 52, .26), transparent 70%),
-    linear-gradient(180deg, rgba(30, 92, 100, .40) 0%, transparent 50%),
-    radial-gradient(ellipse 130% 85% at 50% 45%, transparent 60%, rgba(0, 0, 0, .55) 100%);
-}
-
-/* 3 · Darkroom: a faint red safelight glow (photographic darkroom). */
-:root.film[data-filmbg="darkroom"] body::before {
-  background:
-    radial-gradient(ellipse 80% 50% at 82% -4%, rgba(214, 70, 52, .20), transparent 70%),
-    radial-gradient(ellipse 130% 85% at 50% 45%, transparent 60%, rgba(90, 40, 30, .10) 100%);
-}
-:root.film[data-theme="dark"][data-filmbg="darkroom"] body::before {
-  background:
-    radial-gradient(ellipse 85% 55% at 80% -6%, rgba(190, 32, 28, .38), transparent 72%),
-    radial-gradient(ellipse 70% 40% at 10% 105%, rgba(150, 24, 20, .18), transparent 70%),
-    radial-gradient(ellipse 130% 85% at 50% 45%, transparent 55%, rgba(0, 0, 0, .65) 100%);
-}
-
-/* 4 · Film grain: a fine, still grain with a soft vignette. */
-:root.film[data-filmbg="grain"] body::before {
+/* Film grain: a fine, still grain with a soft vignette. */
+:root.film body::before {
   background:
     radial-gradient(ellipse 125% 85% at 50% 45%, transparent 58%, rgba(90, 70, 40, .14) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .16 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-:root.film[data-theme="dark"][data-filmbg="grain"] body::before {
+:root.film[data-theme="dark"] body::before {
   background:
     radial-gradient(ellipse 125% 85% at 50% 45%, transparent 52%, rgba(0, 0, 0, .7) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .9 0 0 0 0 .8 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");

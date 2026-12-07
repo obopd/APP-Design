@@ -137,7 +137,9 @@ deletes apply unless edited elsewhere; same-field conflicts → newer edit. Writ
 conditional on `updated_at` (re-merge up to 3×). A restored backup (`meta.replacedAt`)
 overwrites instead. First sign-in with data on both sides asks which to keep. **Sign-out**
 syncs, warns about unsynced edits, removes this phone's push subscription, then clears the
-planner and per-user caches. If localStorage is full, `storeItem` clears re-downloadable
+planner and per-user caches. **Delete account** (Settings, red, asks first): removes the
+person's `study-media` files (`listFiles`), then the RPC `delete_my_account()` deletes the
+`auth.users` row (every table cascades), then signs out. If localStorage is full, `storeItem` clears re-downloadable
 caches (`DISPOSABLE` in store.js) and retries; `save()` warns once if it still fails.
 **Weekly backups** (maintenance.sql): nightly job keeps 5 copies per person
 (`planner_backups`, read own only); Settings → "Weekly copies · Restore…".
@@ -186,21 +188,17 @@ button, `.mode-btn`, since study mode has no Calendar tab). Modes are exclusive 
 
 **Film Production Mode** (`js/film.js`, `js/filmui.js`, `supabase/film.sql`): Film in the mode
 menu → `html.film`, the logo becomes a clapperboard (CSS only); saved per
-device (`planner.film`). The switch animation lives in `js/cinema.js` (`playFilmSwitch`): `FILM_TRANSITION`
-= **`'dissolve'`** (the owner's choice, 1.4s): the page eases back and fades out, the logo
+device (`planner.film`). The switch animation lives in `js/cinema.js` (`playFilmSwitch`), a **dissolve** (the
+owner's choice, 1.4s): the page eases back and fades out, the logo
 tile (`.fx-mark`, a copy of `#brand`'s art, 76px) fades into the empty middle — entering, the
 slate's arm softly claps shut; leaving, the calendar icon — and the new mode fades in from
 slightly closer; the switch happens at 560ms while the page is invisible (two halves:
 `fx-dissolve-out`, then `fx-after` → `fx-dissolve-in`, so the new mode's tab doesn't flash; its
-`.view-enter` is dropped at the end). The other
-candidates (`dip`, `letterbox`, `leak`, `focus`, `flip` = logo flip only) stay in the file;
-reduced motion = instant. The owner rejected a dramatic clapperboard show (too much). **Film look** (styles.css "Film mode's own look"): `:root.film` swaps the
+`.view-enter` is dropped at the end); reduced motion = instant. The owner rejected a dramatic clapperboard show (too much). **Film look** (styles.css "Film mode's own look"): `:root.film` swaps the
 palette — light = "script paper" (warm off-white `#f6f1e8`, ink text), dark = "screening
 room" (warm black `#0d0c0a`, cream text) — with a tungsten-amber accent over the chosen
 accent, warm sheets in dark, film-strip sprocket holes down both edges of the month card
-(`--perf`, month mode only), and the status bar color follows `--bg` (`applyTheme`). **Backgrounds** (`html[data-filmbg]`, set from `FILM_BACKGROUND` in
-filmui.js; offered: `grain` still grain + vignette — the owner's choice; also `glow`
-projector beam, `grade` teal/orange, `darkroom` red safelight): a fixed, still `body::before` layer; in film
+(`--perf`, month mode only), and the status bar color follows `--bg` (`applyTheme`). **Background**: still film grain + vignette (the owner's choice), a fixed `body::before` layer; in film
 mode cards use `--card` with a soft shadow, pinned headers / script bar / composer are
 frosted `--glass`, to-do rows are transparent (swipe actions only show while swiping,
 `:has`), timeline hour labels have no fill. The project name chip / clapperboard opens the projects card (New /
@@ -267,7 +265,9 @@ Kinds the database refuses (`23514`, setup not run) are held on the phone per ki
 - **Media** (`js/studymedia.js`): images / sounds / videos by name, kept on the phone
   (IndexedDB store `media`: `{ name, blob, uploaded }`) and uploaded in the background (3 at a
   time, resumes on open / online) to the private bucket `study-media` at
-  `<user id>/<sha-256 of name>.<ext>` (study.sql; owner-only policy); other devices download
+  `<user id>/<sha-256 of name>.<ext>` (study.sql; owner-only policy, at most **300 MB** per
+  person via `study_media_used()`; when refused the upload stops and Decks says the space is
+  full, files stay on the phone); other devices download
   a file the first time a card needs it (signed link) and keep it. `fillMedia(root)` fills
   images and players (sounds autoplay when a side appears: front's first, then the answer's
   own). The editor's photo button shrinks a photo to ≤1600px JPEG (`pickImage`).
@@ -385,6 +385,8 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
   the static `ICONS` SVGs. App text only through `tr()` / `trn()` (see Languages).
 - No dependencies or CDN scripts (offline use). npm is reachable for fetching font files;
   GitHub raw downloads are not.
+- SQL: policies use `(select auth.uid())` (evaluated once per query); every function sets
+  `search_path`.
 - Colors only through CSS variables (`--bg --fg --muted --line --soft --accent --on-accent`);
   new accents need a `:root[data-accent=…]` rule and `ACCENTS` / `SWATCH` entries.
 - Touch targets ≥ 40px, respect `env(safe-area-inset-*)`. The viewport has
@@ -437,7 +439,7 @@ private key or the push secret.
 The service worker installs with `cache: 'reload'`, fetches with `cache: 'no-cache'` and
 reloads once on `controllerchange`, so the owner only closes and reopens the app once.
 **When you change any file the app loads, bump `CACHE` in `sw.js`** (currently
-`planner-v115`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
+`planner-v116`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
 
 ## Git
 

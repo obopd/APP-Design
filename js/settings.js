@@ -3,7 +3,7 @@ import { h, icon, ICONS, fmt } from './util.js';
 import { state, save, replaceAll, categoryTree, deleteCategory } from './store.js';
 import { openFolderSheet } from './folders.js';
 import { ask, tell, pick, selectButton } from './ui.js';
-import { isConfigured, currentUser, syncStatus, syncNow, signOut, hasUnsyncedChanges, api } from './cloud.js';
+import { isConfigured, currentUser, syncStatus, syncNow, signOut, deleteAccount, hasUnsyncedChanges, api } from './cloud.js';
 import { notificationsSupported, requestNotifications } from './reminders.js';
 import { pushSupported, pushActive, pushStatus, enablePush, pushSignOut } from './push.js';
 import { peopleSection } from './people.js';
@@ -131,6 +131,21 @@ async function confirmSignOut() {
   await signOut();
 }
 
+async function confirmDeleteAccount() {
+  const ok = await ask({
+    title: tr('Delete your account?'),
+    message: tr('Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.'),
+    ok: tr('Delete account'), danger: true,
+  });
+  if (!ok) return;
+  try {
+    await pushSignOut();
+    await deleteAccount();
+  } catch (e) {
+    tell(tr('Couldn’t delete the account'), e.message);
+  }
+}
+
 // Account: email/password login (required when accounts are set up) that backs up and syncs.
 function accountSection() {
   const user = currentUser();
@@ -141,7 +156,8 @@ function accountSection() {
     h('div', { class: 'set-row' },
       h('span', { class: 'account-email' }, user.email),
       h('button', { class: 'pill', onclick: confirmSignOut }, tr('Sign out'))),
-    h('button', { class: `sync-line ${syncStatus().state}`, onclick: () => syncNow() }, syncLabel()));
+    h('button', { class: `sync-line ${syncStatus().state}`, onclick: () => syncNow() }, syncLabel()),
+    h('button', { class: 'delete-account', onclick: confirmDeleteAccount }, tr('Delete account')));
 }
 
 function foldersSection() {

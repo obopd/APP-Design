@@ -15,7 +15,7 @@ drop policy if exists "own row: insert" on public.planner_data;
 drop policy if exists "own row: update" on public.planner_data;
 drop policy if exists "own row: delete" on public.planner_data;
 
-create policy "own row: select" on public.planner_data for select using (auth.uid() = user_id);
-create policy "own row: insert" on public.planner_data for insert with check (auth.uid() = user_id);
-create policy "own row: update" on public.planner_data for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "own row: delete" on public.planner_data for delete using (auth.uid() = user_id);
+create policy "own row: select" on public.planner_data for select using ((select auth.uid()) = user_id);
+create policy "own row: insert" on public.planner_data for insert with check ((select auth.uid()) = user_id);
+create policy "own row: update" on public.planner_data for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "own row: delete" on public.planner_data for delete using ((select auth.uid()) = user_id);

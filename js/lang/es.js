@@ -890,4 +890,9 @@ export default {
   "Expanded calendar": "Calendario ampliado",
   "Tabs": "Pestañas",
   "D-Day": "D-Day",
+  "Picture space is full (300 MB). New pictures stay on this phone.": "El espacio para imágenes está lleno (300 MB). Las nuevas se quedan en este teléfono.",
+  "Delete your account?": "¿Eliminar tu cuenta?",
+  "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "Se borrará todo para siempre: agenda, chats, tus proyectos de cine, mazos e imágenes. No se puede deshacer.",
+  "Delete account": "Eliminar cuenta",
+  "Couldn’t delete the account": "No se pudo eliminar la cuenta",
 };

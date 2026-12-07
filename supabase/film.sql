@@ -71,13 +71,13 @@ drop policy if exists "projects: create" on public.projects;
 drop policy if exists "projects: change" on public.projects;
 drop policy if exists "projects: delete" on public.projects;
 create policy "projects: see" on public.projects for select to authenticated
-  using (public.is_project_member(id) or owner = auth.uid());
+  using (public.is_project_member(id) or owner = (select auth.uid()));
 create policy "projects: create" on public.projects for insert to authenticated
-  with check (owner = auth.uid());
+  with check (owner = (select auth.uid()));
 create policy "projects: change" on public.projects for update to authenticated
-  using (owner = auth.uid()) with check (owner = auth.uid());
+  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
 create policy "projects: delete" on public.projects for delete to authenticated
-  using (owner = auth.uid());
+  using (owner = (select auth.uid()));
 
 -- The owner adds themself, then invites their own accepted friends; anyone can leave,
 -- and the owner can remove people.
@@ -87,12 +87,12 @@ drop policy if exists "members: leave or remove project" on public.project_membe
 create policy "members: see project" on public.project_members for select to authenticated
   using (public.is_project_member(project_id));
 create policy "members: invite" on public.project_members for insert to authenticated with check (
-  added_by = auth.uid()
-  and exists (select 1 from public.projects p where p.id = project_id and p.owner = auth.uid())
-  and (user_id = auth.uid() or exists (select 1 from public.friendships f where f.status = 'accepted'
-    and ((f.requester = auth.uid() and f.addressee = user_id) or (f.requester = user_id and f.addressee = auth.uid())))));
+  added_by = (select auth.uid())
+  and exists (select 1 from public.projects p where p.id = project_id and p.owner = (select auth.uid()))
+  and (user_id = (select auth.uid()) or exists (select 1 from public.friendships f where f.status = 'accepted'
+    and ((f.requester = (select auth.uid()) and f.addressee = user_id) or (f.requester = user_id and f.addressee = (select auth.uid()))))));
 create policy "members: leave or remove project" on public.project_members for delete to authenticated using (
-  user_id = auth.uid() or exists (select 1 from public.projects p where p.id = project_id and p.owner = auth.uid()));
+  user_id = (select auth.uid()) or exists (select 1 from public.projects p where p.id = project_id and p.owner = (select auth.uid())));
 
 drop policy if exists "items: see" on public.project_items;
 drop policy if exists "items: add" on public.project_items;
@@ -100,9 +100,9 @@ drop policy if exists "items: change" on public.project_items;
 drop policy if exists "items: delete" on public.project_items;
 create policy "items: see" on public.project_items for select to authenticated using (public.is_project_member(project_id));
 create policy "items: add" on public.project_items for insert to authenticated
-  with check (public.is_project_member(project_id) and updated_by = auth.uid());
+  with check (public.is_project_member(project_id) and updated_by = (select auth.uid()));
 create policy "items: change" on public.project_items for update to authenticated
-  using (public.is_project_member(project_id)) with check (public.is_project_member(project_id) and updated_by = auth.uid());
+  using (public.is_project_member(project_id)) with check (public.is_project_member(project_id) and updated_by = (select auth.uid()));
 create policy "items: delete" on public.project_items for delete to authenticated using (public.is_project_member(project_id));
 
 -- Writing: members read; editing needs the lock. Taking the lock only works if it's
@@ -113,8 +113,8 @@ drop policy if exists "docs: lock and save" on public.project_docs;
 create policy "docs: see" on public.project_docs for select to authenticated using (public.is_project_member(project_id));
 create policy "docs: add" on public.project_docs for insert to authenticated with check (public.is_project_member(project_id));
 create policy "docs: lock and save" on public.project_docs for update to authenticated
-  using (public.is_project_member(project_id) and (locked_by is null or locked_by = auth.uid() or lock_until < now()))
-  with check (public.is_project_member(project_id) and (locked_by is null or locked_by = auth.uid()));
+  using (public.is_project_member(project_id) and (locked_by is null or locked_by = (select auth.uid()) or lock_until < now()))
+  with check (public.is_project_member(project_id) and (locked_by is null or locked_by = (select auth.uid())));
 
 -- Preview tab: concept images in a private Storage bucket, one folder per project
 -- (<project id>/<image>.jpg). Only the project's members can see, add or delete them.

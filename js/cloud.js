@@ -107,6 +107,16 @@ export async function signFiles(bucket, paths, seconds) {
 export const removeFiles = (bucket, paths) => (paths.length
   ? api(`/storage/v1/object/${bucket}`, { method: 'DELETE', auth: true, body: { prefixes: paths } }) : Promise.resolve());
 
+/** Every file path in a folder of a bucket (one level, as the app stores them). */
+export async function listFiles(bucket, prefix) {
+  const out = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await api(`/storage/v1/object/list/${bucket}`, { method: 'POST', auth: true, body: { prefix, limit: 1000, offset } });
+    out.push(...(page || []).filter((x) => x.id).map((x) => `${prefix}/${x.name}`));
+    if (!page || page.length < 1000) return out;
+  }
+}
+
 /* ---------- Auth ---------- */
 
 function setSession(data, user = data.user) {
@@ -182,6 +192,19 @@ export async function signOut() {
   applyingRemote = true;
   try { clearData(); } finally { applyingRemote = false; }
   setStatus({ state: 'idle', at: null, error: null });
+}
+
+/**
+ * Delete the account for good: the person's card media files, then (database function) the
+ * account and every row it owns; then this phone forgets everything like signing out.
+ */
+export async function deleteAccount() {
+  const uid = session?.user?.id;
+  if (!uid) return;
+  const files = await listFiles('study-media', uid).catch((e) => { if (e.status === 400 || e.status === 404) return []; throw e; });
+  for (let i = 0; i < files.length; i += 100) await removeFiles('study-media', files.slice(i, i + 100));
+  await api('/rest/v1/rpc/delete_my_account', { method: 'POST', auth: true, body: {} });
+  await signOut();
 }
 
 export async function sendPasswordReset(email) {

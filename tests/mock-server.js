@@ -56,10 +56,14 @@ const server = http.createServer(async (req, res) => {
         if (!r.rows[0]) return send(res, 404, {});
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Access-Control-Allow-Origin': '*' }); return res.end(r.rows[0].data);
       }
+      if ((mm = sp.match(/^\/object\/list\/([a-z-]+)$/)) && req.method === 'POST') {
+        const r = await asUser(suid, "select id, substr(name, length($2) + 2) as name, metadata from storage.objects where bucket_id = $1 and name like $2 || '/%' order by name limit $3 offset $4", [mm[1], json.prefix, json.limit || 100, json.offset || 0]);
+        return send(res, 200, r.rows);
+      }
       if ((mm = sp.match(/^\/object\/([a-z-]+)\/(.+)$/)) && req.method === 'POST') {
         const b = await pool.query('select 1 from storage.buckets where id = $1', [mm[1]]);
         if (!b.rows[0]) return send(res, 400, { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' });
-        await asUser(suid, 'insert into storage.objects (bucket_id, name, data) values ($1, $2, $3) on conflict (bucket_id, name) do update set data = excluded.data', [mm[1], mm[2], buf]);
+        await asUser(suid, 'insert into storage.objects (bucket_id, name, data, metadata) values ($1, $2, $3, $4) on conflict (bucket_id, name) do update set data = excluded.data, metadata = excluded.metadata', [mm[1], mm[2], buf, { size: buf.length }]);
         return send(res, 200, { Key: `${mm[1]}/${mm[2]}` });
       }
       if ((mm = sp.match(/^\/object\/([a-z-]+)$/)) && req.method === 'DELETE') {

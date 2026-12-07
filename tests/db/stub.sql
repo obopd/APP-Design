@@ -15,7 +15,7 @@ alter default privileges in schema public grant all on sequences to anon, authen
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a','a@x'),('00000000-0000-0000-0000-00000000000b','b@x'),('00000000-0000-0000-0000-00000000000c','c@x');
 create schema if not exists storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid default auth.uid(), data bytea, unique (bucket_id, name));
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid default auth.uid(), data bytea, metadata jsonb, unique (bucket_id, name));
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
 grant all on storage.objects to authenticated;

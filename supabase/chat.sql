@@ -61,13 +61,13 @@ drop policy if exists "chats: create" on public.chats;
 drop policy if exists "chats: rename" on public.chats;
 drop policy if exists "chats: delete" on public.chats;
 create policy "chats: see" on public.chats for select to authenticated
-  using (public.is_chat_member(id) or created_by = auth.uid());
+  using (public.is_chat_member(id) or created_by = (select auth.uid()));
 create policy "chats: create" on public.chats for insert to authenticated
-  with check (created_by = auth.uid());
+  with check (created_by = (select auth.uid()));
 create policy "chats: rename" on public.chats for update to authenticated
   using (kind = 'group' and public.is_chat_member(id)) with check (kind = 'group' and public.is_chat_member(id));
 create policy "chats: delete" on public.chats for delete to authenticated
-  using (created_by = auth.uid());
+  using (created_by = (select auth.uid()));
 
 -- Joining: the creator adds themself; then the creator or a member can add their own
 -- accepted friends (a direct chat never gets more than 2 people).
@@ -78,18 +78,18 @@ drop policy if exists "members: leave or remove" on public.chat_members;
 create policy "members: see" on public.chat_members for select to authenticated
   using (public.is_chat_member(chat_id));
 create policy "members: add" on public.chat_members for insert to authenticated with check (
-  (user_id = auth.uid() and exists (select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid()))
+  (user_id = (select auth.uid()) and exists (select 1 from public.chats c where c.id = chat_id and c.created_by = (select auth.uid())))
   or (
-    (public.is_chat_member(chat_id) or exists (select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid()))
+    (public.is_chat_member(chat_id) or exists (select 1 from public.chats c where c.id = chat_id and c.created_by = (select auth.uid())))
     and exists (select 1 from public.friendships f where f.status = 'accepted'
-      and ((f.requester = auth.uid() and f.addressee = user_id) or (f.requester = user_id and f.addressee = auth.uid())))
+      and ((f.requester = (select auth.uid()) and f.addressee = user_id) or (f.requester = user_id and f.addressee = (select auth.uid()))))
     and exists (select 1 from public.chats c where c.id = chat_id and (c.kind = 'group' or public.chat_size(chat_id) < 2))
   ));
 create policy "members: read mark" on public.chat_members for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "members: leave or remove" on public.chat_members for delete to authenticated using (
-  user_id = auth.uid()
-  or exists (select 1 from public.chats c where c.id = chat_id and c.kind = 'group' and c.created_by = auth.uid()));
+  user_id = (select auth.uid())
+  or exists (select 1 from public.chats c where c.id = chat_id and c.kind = 'group' and c.created_by = (select auth.uid())));
 
 drop policy if exists "messages: read" on public.messages;
 drop policy if exists "messages: send" on public.messages;
@@ -97,6 +97,6 @@ drop policy if exists "messages: delete own" on public.messages;
 create policy "messages: read" on public.messages for select to authenticated
   using (public.is_chat_member(chat_id));
 create policy "messages: send" on public.messages for insert to authenticated
-  with check (sender = auth.uid() and public.is_chat_member(chat_id));
+  with check (sender = (select auth.uid()) and public.is_chat_member(chat_id));
 create policy "messages: delete own" on public.messages for delete to authenticated
-  using (sender = auth.uid());
+  using (sender = (select auth.uid()));

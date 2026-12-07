@@ -890,4 +890,9 @@ export default {
   "Expanded calendar": "拡大カレンダー",
   "Tabs": "タブ",
   "D-Day": "D-Day",
+  "Picture space is full (300 MB). New pictures stay on this phone.": "画像の保存容量がいっぱいです（300 MB）。新しい画像はこの端末にだけ残ります。",
+  "Delete your account?": "アカウントを削除しますか？",
+  "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "プランナー、チャット、自分の映画プロジェクト、デッキと画像がすべて完全に削除されます。元に戻せません。",
+  "Delete account": "アカウントを削除",
+  "Couldn’t delete the account": "アカウントを削除できませんでした",
 };
