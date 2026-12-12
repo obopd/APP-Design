@@ -1,5 +1,5 @@
 // Bottom sheet for creating / editing a to-do or a schedule item.
-import { h, icon, ICONS, todayKey, toMinutes, fromMinutes, pad, daysBetween, dateKey, addDays, parseKey } from './util.js';
+import { h, icon, ICONS, todayKey, toMinutes, fromMinutes, pad, daysBetween, dateKey, addDays, parseKey, fmt } from './util.js';
 import { cur, save, uid, REPEATS, TRACKS, categoryTree, rollsOver, todoDate, tiedTo, setTie, isRoutine, todosOn } from './store.js';
 import { openFolderSheet } from './folders.js';
 import { ask, selectButton, pickMany } from './ui.js';
@@ -63,6 +63,17 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   const end = h('input', { type: 'time', value: draft.end || '10:00', 'aria-label': tr('End') });
   const repeat = select(REPEATS, draft.repeat || 'none');
   const until = h('input', { type: 'date', value: draft.until || '', 'aria-label': tr('Until') });
+  // "Days of week": tap the weekdays it repeats on (default: the date's weekday).
+  let days = draft.days?.length ? [...draft.days] : [parseKey(draft.date).getDay()];
+  let daysTouched = !!draft.days?.length; // until a day is tapped, it follows the Date field
+  const daysRow = h('div', { class: 'segmented repeat-days', role: 'group', 'aria-label': tr('Days of week') },
+    ...Array.from({ length: 7 }, (_, i) => h('button', { type: 'button', role: 'checkbox', onclick: () => {
+      days = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort();
+      daysTouched = true;
+      paintDays();
+    } }, fmt({ weekday: 'short' }).format(new Date(2023, 0, 1 + i)))));
+  const paintDays = () => [...daysRow.children].forEach((b, i) => b.setAttribute('aria-checked', String(days.includes(i))));
+  paintDays();
   const due = h('input', { type: 'date', value: draft.due || '', 'aria-label': tr('Due date') });
   const alert = select(ALERTS, draft.alert || 'none');
   const track = select(TRACKS, draft.track || 'none');
@@ -119,6 +130,7 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
     if (type === 'event') timeRow.hidden = allDay.checked;
     dateLabel.textContent = type === 'event' ? tr('Starts') : tr('Date');
     untilRow.hidden = repeat.value === 'none';
+    daysRow.hidden = repeat.value !== 'days';
     dueRow.hidden = type !== 'todo' || repeat.value !== 'none'; // routines repeat on their own
   };
   allDay.addEventListener('change', sync);
@@ -127,6 +139,7 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
   // Moving the first day moves the last day with it (same length); the end never comes first.
   let lastStart = dateIn.value;
   dateIn.addEventListener('change', () => {
+    if (!daysTouched && dateIn.value) { days = [parseKey(dateIn.value).getDay()]; paintDays(); }
     if (lastStart && endIn.value && dateIn.value) {
       const len = Math.max(0, daysBetween(lastStart, endIn.value));
       endIn.value = dateKey(addDays(parseKey(dateIn.value), len));
@@ -154,6 +167,7 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
       title: text, date, important, notes: notes.value.trim(),
       repeat: repeat.value, until: repeat.value !== 'none' && until.value >= date ? until.value : '',
     };
+    if (repeat.value === 'days') base.days = days.length ? days : [parseKey(date).getDay()];
     if (share) base.sharedWith = share.value();
 
     if (type === 'todo') {
@@ -209,7 +223,7 @@ export function openEditor({ kind, item = null, date = todayKey(), hour = null, 
       h('span', { class: 'spacer' }),
       h('button', { type: 'submit', class: 'icon-btn ok', 'aria-label': tr('Save') }, icon(ICONS.check))),
     h('div', { class: 'title-row' }, title, star),
-    h('div', { class: 'fields' }, dateRow, ...todoRows, ...eventRows, field(tr('Repeat'), repeat), untilRow, dueRow, share?.el),
+    h('div', { class: 'fields' }, dateRow, ...todoRows, ...eventRows, field(tr('Repeat'), repeat), daysRow, untilRow, dueRow, share?.el),
     postponeRow,
     notes,
   );

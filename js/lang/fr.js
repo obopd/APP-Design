@@ -894,4 +894,5 @@ export default {
   "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "Tout sera supprimé définitivement : agenda, discussions, vos projets de film, paquets et images. Impossible d’annuler.",
   "Delete account": "Supprimer le compte",
   "Couldn’t delete the account": "Impossible de supprimer le compte",
+  "Days of week": "Jours de la semaine",
 };

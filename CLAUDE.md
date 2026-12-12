@@ -94,8 +94,9 @@ onto a folder heading = last in that folder, onto a section heading = out of any
 Undo snack when the folder changes; the list auto-scrolls at its edges; page scroll is
 blocked while moving. Sort = done last, then `order`, then starred.
 
-**To-dos & events** (`js/editor.js`): repeat daily / weekly / every 2 weeks / monthly /
-yearly with optional Until; routine to-dos checked off per day (`doneOn`). **Every
+**To-dos & events** (`js/editor.js`): repeat daily / weekly / **days of week** (tap weekdays,
+`days`; default = the Date's weekday until one is tapped) / every 2 weeks / monthly / yearly
+with optional Until; routine to-dos checked off per day (`doneOn`). **Every
 unfinished one-off to-do moves forward to today** until checked off (`rollsOver`,
 `todoDate`; computed, never written on open, so opening can't create a sync edit); it shows
 its original date as a small gray tag, and checking it off pins `date` to that day.
@@ -355,7 +356,8 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
              repeat, until, done /* one-off */, doneOn: { key: true } /* routines */,
              due: '' | key, skipOn: { key: true }, track: 'none'|'count'|'time'|'distance',
              values: { key: number }, timer: { key, start: ms | null /* paused */ } | null,
-             order? /* hand-sorted */, tie?: id /* alternatives share one */ }],
+             order? /* hand-sorted */, tie?: id /* alternatives share one */,
+             days?: [0-6] /* repeat 'days': weekdays, 0 = Sunday */ }],
   events: [{ id, title, date, allDay, start: 'HH:MM', end: 'HH:MM', repeat, until,
              alert: 'none' | '<minutes before>', important, notes, shoot? /* film */,
              endDate? /* last day of an event over several days */ }],
@@ -365,7 +367,7 @@ Keep the internal names as they are, or users lose data/sessions: `planner.v1`,
   meta: { updatedAt, replacedAt? },
   settings: { theme: 'auto'|'light'|'dark', accent: 'mono'|'blue'|'red'|'green'|'orange'|'purple' }
 }
-// repeat: 'none'|'daily'|'weekly'|'biweekly'|'monthly'|'yearly'; until '' = forever
+// repeat: 'none'|'daily'|'weekly'|'days'|'biweekly'|'monthly'|'yearly'; until '' = forever
 ```
 
 - Dates are local keys (`dateKey()`), never UTC ISO strings. `occursOn(item, key)` decides
@@ -414,7 +416,7 @@ sign-out cleanup), `motion`, `preview`, `shoot`,
 `push-function` (the Edge Function in Node, decrypting real Web Push), `i18n` (every text
 translated in every language, phone language picked up, Settings → Language, French plurals,
 Android Back / install, no history on iPhone), `multiday` (events over several days: editor,
-day parts, month band + overlap lane, one alert). Write tests with
+day parts, month band + overlap lane, one alert), `weekdays` (repeat on chosen weekdays). Write tests with
 `helpers.js` (`phone`, `inApp`, `sql`, `check`, `filmProject`). **Add a test with each
 feature and run the suite before pushing.** Also look at screenshots of UI changes
 (iPhone 13, light and dark). `node tests/audit.js` (after `start.sh`) walks every screen
@@ -437,7 +439,7 @@ private key or the push secret.
 The service worker installs with `cache: 'reload'`, fetches with `cache: 'no-cache'` and
 reloads once on `controllerchange`, so the owner only closes and reopens the app once.
 **When you change any file the app loads, bump `CACHE` in `sw.js`** (currently
-`planner-v117`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
+`planner-v118`) and keep `ASSETS` in sync with every file in `js/` and `fonts/`.
 
 ## Git
 

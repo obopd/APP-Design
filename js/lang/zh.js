@@ -894,4 +894,5 @@ export default {
   "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "计划、聊天、你创建的电影项目、牌组和图片都会被永久删除，无法恢复。",
   "Delete account": "删除账户",
   "Couldn’t delete the account": "无法删除账户",
+  "Days of week": "每周指定几天",
 };

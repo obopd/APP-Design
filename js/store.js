@@ -28,6 +28,7 @@ export const REPEATS = [
   ['none', tr('Never')],
   ['daily', tr('Daily')],
   ['weekly', tr('Weekly')],
+  ['days', tr('Days of week')],
   ['biweekly', tr('Every 2 weeks')],
   ['monthly', tr('Monthly')],
   ['yearly', tr('Yearly')],
@@ -131,8 +132,12 @@ const sameMonthDay = (start, d) =>
   start.getDate() === d.getDate() || (start.getDate() > daysInMonth(d) && d.getDate() === daysInMonth(d));
 
 export function occursOn(item, key) {
-  if (item.date === key) return true;
   const repeat = item.repeat || 'none';
+  // Chosen weekdays (days: 0 = Sunday…6): only those days, the start date included.
+  if (repeat === 'days') {
+    return key >= item.date && !(item.until && key > item.until) && (item.days || []).includes(parseKey(key).getDay());
+  }
+  if (item.date === key) return true;
   if (repeat === 'none' || key < item.date || (item.until && key > item.until)) return false;
   const start = parseKey(item.date);
   const d = parseKey(key);

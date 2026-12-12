@@ -894,4 +894,5 @@ export default {
   "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "플래너, 채팅, 내가 만든 영화 프로젝트, 덱과 사진이 모두 영구히 삭제돼요. 되돌릴 수 없어요.",
   "Delete account": "계정 삭제",
   "Couldn’t delete the account": "계정을 삭제하지 못했어요",
+  "Days of week": "요일 선택",
 };

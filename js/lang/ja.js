@@ -894,4 +894,5 @@ export default {
   "Everything in it is deleted for good: planner, chats, film projects you own, decks and pictures. This can’t be undone.": "プランナー、チャット、自分の映画プロジェクト、デッキと画像がすべて完全に削除されます。元に戻せません。",
   "Delete account": "アカウントを削除",
   "Couldn’t delete the account": "アカウントを削除できませんでした",
+  "Days of week": "曜日を指定",
 };
